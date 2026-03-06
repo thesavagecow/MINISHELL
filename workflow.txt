@@ -148,7 +148,7 @@ But: exécuter la pipeline.
 7.2 Builtins (mandatory)
 - echo (-n), cd, pwd, export, unset, env, exit 
 Choix d’exécution:
-- En “commande seule” (pas dans un pipeline) → exécuter dans le PROCESS PARENT si le builtin modifie l’état du shell (cd, export, unset, exit), sinon parent ou child indifférent.
+- En “commande seule” (pas dans un pipeline) → exécuter dans le PROCESS PARENT si le builtin modifie l’état du shell (echo, cd, pwd, export, unset, env, exit), sinon parent ou child indifférent.
 - Dans un pipeline → exécuter dans un child (comportement standard), même si cela n’affecte pas le parent.
 
 7.3 Pipes

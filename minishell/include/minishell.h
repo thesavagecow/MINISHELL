@@ -3,43 +3,48 @@
 /*                                                        :::      ::::::::   */
 /*   minishell.h                                        :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: jlabrous <jlabrous@student.42.fr>          +#+  +:+       +#+        */
+/*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/02/24 16:14:11 by jlabrous          #+#    #+#             */
-/*   Updated: 2026/02/25 20:01:38 by jlabrous         ###   ########.fr       */
+/*   Created: 2026/02/27 00:27:03 by jlabrous          #+#    #+#             */
+/*   Updated: 2026/03/06 17:20:21 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #ifndef MINISHELL_H
 # define MINISHELL_H
 
+# include <fcntl.h>
+# include <unistd.h>
+# include <errno.h>
+# include <signal.h>
+
 /* --- LEXING --- */
 
 typedef enum e_token_type
 {
-	T_WORD,
-	T_OPERATOR
+	TOK_WORD,
+	TOK_OPERATOR
 }	t_token_type;
 
 typedef enum e_operator_type
 {
-	O_PIPE,
-	O_IN,
-	O_OUT,
-	O_HEREDOC,
-	O_APPEND
+	OP_PIPE,
+	OP_IN,
+	OP_OUT,
+	OP_HEREDOC,
+	OP_APPEND
 }	t_operator_type;
 
 typedef enum e_quote_type
 {
-	Q_NONE,
-	Q_SINGLE,
-	Q_DOUBLE
+	QU_NONE,
+	QU_SINGLE,
+	QU_DOUBLE
 }	t_quote_type;
 
 typedef struct s_segment
 {
-	char				*value;
+	char				*text;
 	t_quote_type		quote;
 	struct s_segment	*next;
 }	t_segment;
@@ -49,26 +54,28 @@ typedef struct s_token
 	t_token_type	type;
 	union
 	{
-		t_segment		*word;
+		t_segment		*segments;
 		t_operator_type	operator;
 	}	u_data;
 	struct s_token	*next;
 }	t_token;
 
-/* --- PARSING --- */
+/* --- PARSING & COLLECTE HEREDOCS --- */
 
-typedef enum e_redir_type
+typedef struct s_heredoc
 {
-	R_IN,
-	R_OUT,
-	R_HEREDOC,
-	R_APPEND
-}	t_redir_type;
+	t_segment	*delim;
+	int			fd;
+}	t_heredoc;
 
 typedef struct s_redir
 {
-	t_redir_type	type;
-	t_segment		*target;
+	t_operator_type	type;
+	union
+	{
+		t_segment	*target;
+		t_heredoc	heredoc;
+	}	u_data;
 	struct s_redir	*next;
 }	t_redir;
 
@@ -78,15 +85,35 @@ typedef struct s_arg
 	struct s_arg	*next;
 }	t_arg;
 
-typedef struct s_cmd
+typedef struct s_command
 {
-	t_redir			*redirs;
-	t_arg			*args;
-	struct s_cmd	*next;
-}	t_cmd;
+	t_redir				*redirs;
+	t_arg				*args;
+	struct s_command	*next;
+}	t_command;
 
-t_cmd	*pipeline;
+/* t_cmd *pipeline */
 
-/* --- COLLECTE DES HEREDOCS --- */
+/* --- EXPANSIONS --- */
+
+typedef struct s_redir
+{
+	t_operator_type	type;
+	union
+	{
+		char	*target;
+		int		fd;
+	}	u_data;
+	struct s_redir	*next;
+}	t_redir;
+
+typedef struct s_command
+{
+	char				**argv;
+	t_redir				*redirs;
+	struct s_command	*next;
+}	t_command;
+
+/* t_process *pipeline */
 
 #endif
