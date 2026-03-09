@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/05 18:21:11 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/06 19:51:44 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/09 19:45:39 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -115,7 +115,12 @@ void	redirections(t_redir *redirs)
  	// les builtins doivent etre gerer directement dans le parent s'ils ne sont pas dans une pipeline
  	// et ils doivent etre gerer dans des childs quand ils sont dans une pipeline
 	// ne pas oublier d'ajouter ft_strcmp dans utils
-	// verifier que ce sont les bons builtins a gerer 
+			// BUILTINS A IMPLEMENTER :
+			// cd
+			// pwd
+			// export
+			// unset
+			// exit 
 //////////////////////////////////////////////////////////////////////////////
 
 int	is_builtin(char *cmd)
@@ -139,10 +144,161 @@ int	is_builtin(char *cmd)
 	return (0);
 }
 
+int execute_builtin(t_command *cmd, char **envp)
+{
+	if (ft_strcmp(cmd[0], "echo") == 0)
+		return (builtin_echo(cmd->argv));
+	if (ft_strcmp(cmd[0], "cd") == 0)
+		return (builtin_cd(cmd->argv));
+	if (ft_strcmp(cmd[0], "pwd") == 0)
+		return (builtin_pwd());
+	if (ft_strcmp(cmd[0], "export") == 0)
+		return (builtin_export(cmd->argv));
+	if (ft_strcmp(cmd[0], "unset") == 0)
+		return (builtin_unset(cmd->argv));
+	if (ft_strcmp(cmd[0], "env") == 0)
+		return (builtin_env(envp));
+	if (ft_strcmp(cmd[0], "exit") == 0)
+		return (builtin_exit(cmd->argv));
+	return (1);
+}
+
+int builtin_echo(char **argv)
+{
+	int i;
+
+	i = 1;
+	while(argv[i])
+	{
+		printf("%s", argv[i]);
+		if (argv[i + 1])
+			printf(" ");
+		i++;
+	}
+	printf("\n");
+	return (0);
+}
+
+int builtin_cd(char **argv)
+{
+	
+}
+
+int builtin_pwd()
+{
+	
+}
+
+int builtin_export(char **argv)
+{
+	
+}
+
+int builtin_unset(char **argv)
+{
+	
+}
+int builtin_env(char **envp)
+{
+	int i;
+
+	i = 0;
+	while (envp[i])
+	{
+		printf("%s\n", envp[i]);
+		i++;
+	}
+	return (0);
+}
+
+int builtin_exit(char **argv)
+{
+	
+}
+
+{
+}
 //////////////////////////////////////////////////////////////////////////////
 // EXECUTION
 //////////////////////////////////////////////////////////////////////////////
 
+
+// une fonction d'exec pour une commande (si c un builtin exec direct dans parent, sinon dans enfant)
+int exec_one_cmd(t_command *cmd, char **envp)
+{
+	pid_t pid;
+	int status; // voir pour une variable globale ?
+
+	if (is_builtin(cmd->argv[0]))
+	{
+		redirections(cmd->redirs);
+		return (exec_builtin(cmd));
+	}
+	// implementer l'enfant en veillant a la strat des exits, retour status et waitpid
+	pid = fork();
+	if (pid == 0)
+	{
+		redirections(cmd->redirs);
+		exec(cmd, envp);
+		exit (1); // changer pour ne pas utiliser l'exit
+	}
+	waitpid(pid, &status, 0);
+	return (WEXITSTATUS(status));
+}
+
+
+// une fonction d'exec pour +sieurs commandes donc pipeline
+// reverifier toute la fonction et les retours et surout la fermeture des fd !! 
+int exec_multi_commands(t_command *cmd, char **envp)
+{
+	int pipefd[2];
+	int prev_fd = -1;
+	pid_t pid;
+
+	while (cmd)
+	{
+		pipe(pipefd);
+		pid = fork ();
+		if (pid == 0)
+		{
+			if (prev_fd != -1)
+				dup2(prev_fd, STDIN_FILENO);
+			if (cmd->next)
+				dup2(pipefd[1], STDOUT_FILENO);
+			close(pipefd[0]);
+			redirections (cmd->redirs);
+			if (is_builtin(cmd->argv[0]))
+				execute_builtin(cmd, envp);
+			else
+				exec(cmd, envp);
+			// faire une verif si ca echoue ? 
+		}
+		close(pipefd[1]);
+		if (prev_fd != -1)
+			close(prev_fd);
+		if (cmd->next)
+			prev_fd = pipefd[0];
+		cmd = cmd->next;
+	}
+	wait_all_children(); // implementer la fontion d'attente
+	return (0);
+}
+
+// la fonction principale d'execution
+int execute(t_command *cmd, char **envp)
+{
+	if (!cmd)
+		return (0);
+	if (!cmd->next)
+		return (exec_one_cmd(cmd, envp));
+	return (exec_multi_commands(cmd, envp));
+}
+
+//////////////////////////////////////////////////////////////////////////////
+// TRASH
+//////////////////////////////////////////////////////////////////////////////
+
+/*
 void	execute_command(t_command *cmd, const char **envp)
 {
 	pid_t	pid;
@@ -163,9 +319,13 @@ void	execute_command(t_command *cmd, const char **envp)
 	}
 }
 
+// count pipe est optionnel, je peux iterer sur cmd et creer des pipes dynamiquement
+
 int	count_pipe(t_command *cmd)
 {
 	int	count;
+
+	count = 0; 
 	if (!cmd || !cmd->next)
 		return (0);
 	while (cmd)
@@ -174,10 +334,6 @@ int	count_pipe(t_command *cmd)
 		cmd = cmd->next;
 	}
 	return (count - 1);
-}
+} */
 
-int parent_process()
-{
-	int	pipe_fd[2];
 
-}
