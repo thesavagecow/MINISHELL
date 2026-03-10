@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/05 18:21:11 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/09 19:47:11 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/10 11:24:41 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -181,7 +181,13 @@ int builtin_echo(char **argv)
 
 int builtin_cd(char **argv)
 {
-	
+	char *dossier;
+
+	path = argv[1];
+	if (argv)
+	if (chdir(dossier) != 0)
+		
+
 }
 
 int builtin_pwd()
