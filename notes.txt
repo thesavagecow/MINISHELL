@@ -1,0 +1,52 @@
+Dans mon execution : 
+j'ai besoin d'un pointeur vers **envp (et pas envp directement)
+
+dans export
+j'ai besoin de copier envp, pour trier dans l'ordre alphabétique
+puis pour le print quand je fais export, 
+
+
+FAIRE UNE LISTE CHAINEE DE EXPORT, envp
+pour pouvoir lui ajouter un noeuf quand on fait 
+EXPORT HOLA=bonjour
+
+
+CHANGEMENT :
+envp est dès le début convertit en liste chainée qu'on va travailler envp
+dans tous les builtins 
+
+EXPORT 
+
+1) si j'ai juste export : 
+    - je convertis la liste chainée envp en tab;
+    - je trie la copie de envp (tableau);
+    - je print envp (tableau) avec 
+        > export blabla="bloblo" pour les variables avec valeurs
+        > export blabla si on a fait une command sans '=' (ex : export test)
+        > export blabla="" si on a fait une command avec '=' mais sans valeur (ex: export test=)
+
+2) si je dois ajouter une variable : 
+ - je dois séparer le nom et la valeur (deux variables, NAME, VALUE);
+
+à faire pour tous les arguments apres export : 
+
+PREMIER CAS : juste le nom de la variable (ex : HELLO)
+> je n'ai pas trouvé de '=', je stocke le nom dans ma variable NAME
+> je vérifie si le nom est valide (si non je return message d'erreur)
+> je vérifie dans envp (liste chainée) si le NAME existe déjà
+    > si oui je ne fais rien
+    > si non je l'ajoute à envp (liste chainée)
+
+DEUXIEME CAS : le nom de la variable avec le égal (ex : HELLO=)
+> j'ai trouvé un '=', je stock dans NAME le nom de la variable et dans VALUE est NULL (on ne stock pas le '=')
+> je vérifie si le nom est valide (si non je return message d'erreur)
+> je vérifie dans envp(liste chainée) si le nom existe déjà
+    > si oui je remplace la valeur de la variable déjà existente par "" (rien);
+    > si non je l'ajoute à ma liste chainée envp
+
+TROISIEME CAS : le nom de la variable avec le égale et une valeur (ex : HELLO=bonjour)
+    > j'ai trouvé un '=', je stock dans NAME le nom de la variable et dans VALUE le 'etc'
+    > je vérifie si le nom est valide (si non je return message d'erreur)
+    > je vérifie dans envp(liste chainée) si le nom existe déjà
+        > si oui j'écrase l'ancienne valeur par la nouvelle
+        > si non je l'ajoute à ma liste chainée envp

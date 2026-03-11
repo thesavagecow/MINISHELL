@@ -6,15 +6,28 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/05 18:21:11 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/10 11:24:41 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/11 15:38:05 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "../include/minishell.h"
 
-//////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+// GENERALE
+////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+// Attention je dois stocker envp dans un nouveau tab de string pour ne pas
+	//modifier directement le envp
+	// peut-etre faire une structure avec : 
+		// shell->env
+		// shell->command
+		// shell->status
+		// shell->redirs
+////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
 // CLEAN STRUCT
-//////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
 void	free_redirs(t_redir *redirs)
 {
 	t_redir	*tmp;
@@ -57,14 +70,15 @@ void	free_command(t_command *cmd)
 	}
 }
 
-//////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
 // REDIRECTIONS DES FDS
-	// Pour faire moins de lignes: 
+////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+// Pour faire moins de lignes: 
 	// une fonction principale redirections qui appelle les deux autres : 
-		// une fonction redirection IN
-		// une fonction redirection OUT
-//////////////////////////////////////////////////////////////////////////////
-
+	// une fonction redirection IN
+	// une fonction redirection OUT
+////////////////////////////////////////////////////////////////////////////////
 void	redirections(t_redir *redirs)
 {
 	int		fd;
@@ -109,19 +123,15 @@ void	redirections(t_redir *redirs)
 		redirs = redirs->next;
 	}
 }
-//////////////////////////////////////////////////////////////////////////////
-// TROUVER ET EXECUTER LES BUILTINS
-	// ATTENTION :
- 	// les builtins doivent etre gerer directement dans le parent s'ils ne sont pas dans une pipeline
- 	// et ils doivent etre gerer dans des childs quand ils sont dans une pipeline
-	// ne pas oublier d'ajouter ft_strcmp dans utils
-			// BUILTINS A IMPLEMENTER :
-			// cd
-			// pwd
-			// export
-			// unset
-			// exit 
-//////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+// BUILTINS
+////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+// les builtins doivent etre gerer directement dans le parent s'ils ne sont pas dans une pipeline
+	// et ils doivent etre gerer dans des childs quand ils sont dans une pipeline
+// implémentation de tous les builtins (gestion des erreurs etc...);
+////////////////////////////////////////////////////////////////////////////////
 
 int	is_builtin(char *cmd)
 {
@@ -163,73 +173,15 @@ int execute_builtin(t_command *cmd, char **envp)
 	return (1);
 }
 
-int builtin_echo(char **argv)
-{
-	int i;
-
-	i = 1;
-	while(argv[i])
-	{
-		printf("%s", argv[i]);
-		if (argv[i + 1])
-			printf(" ");
-		i++;
-	}
-	printf("\n");
-	return (0);
-}
-
-int builtin_cd(char **argv)
-{
-	char *dossier;
-
-	path = argv[1];
-	if (argv)
-	if (chdir(dossier) != 0)
-		
-
-}
-
-int builtin_pwd()
-{
-	
-}
-
-int builtin_export(char **argv)
-{
-	
-}
-
-int builtin_unset(char **argv)
-{
-	
-}
-int builtin_env(char **envp)
-{
-	int i;
-
-	i = 0;
-	while (envp[i])
-	{
-		printf("%s\n", envp[i]);
-		i++;
-	}
-	return (0);
-}
-
-int builtin_exit(char **argv)
-{
-	
-}
-
-{
-}
-//////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
 // EXECUTION
-//////////////////////////////////////////////////////////////////////////////
-
-
-// une fonction d'exec pour une commande (si c un builtin exec direct dans parent, sinon dans enfant)
+////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+// une fonction exec_one_command = pour une commande (si c un builtin exec direct 
+	//dans parent, sinon dans enfant)
+// une fonction exec_multi_commnd pour +sieurs commandes donc pipeline
+	// reverifier toute la fonction et les retours et surout la fermeture des fd !! 
+////////////////////////////////////////////////////////////////////////////////
 int exec_one_cmd(t_command *cmd, char **envp)
 {
 	pid_t pid;
@@ -252,9 +204,6 @@ int exec_one_cmd(t_command *cmd, char **envp)
 	return (WEXITSTATUS(status));
 }
 
-
-// une fonction d'exec pour +sieurs commandes donc pipeline
-// reverifier toute la fonction et les retours et surout la fermeture des fd !! 
 int exec_multi_commands(t_command *cmd, char **envp)
 {
 	int pipefd[2];
@@ -290,7 +239,6 @@ int exec_multi_commands(t_command *cmd, char **envp)
 	return (0);
 }
 
-// la fonction principale d'execution
 int execute(t_command *cmd, char **envp)
 {
 	if (!cmd)
@@ -300,10 +248,10 @@ int execute(t_command *cmd, char **envp)
 	return (exec_multi_commands(cmd, envp));
 }
 
-//////////////////////////////////////////////////////////////////////////////
-// TRASH
-//////////////////////////////////////////////////////////////////////////////
 
+////////////////////////////////////////////////////////////////////////////////
+// TRASH
+////////////////////////////////////////////////////////////////////////////////
 /*
 void	execute_command(t_command *cmd, const char **envp)
 {
