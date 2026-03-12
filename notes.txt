@@ -50,3 +50,11 @@ TROISIEME CAS : le nom de la variable avec le égale et une valeur (ex : HELLO=b
     > je vérifie dans envp(liste chainée) si le nom existe déjà
         > si oui j'écrase l'ancienne valeur par la nouvelle
         > si non je l'ajoute à ma liste chainée envp
+
+FONCTION A IMPLEMENTER 
+- extract_name (char *arg) = prendre tout ce qui a avant le '=' 
+- extract_value (char *arg) = prendre tout ce qui a apres le '='
+- verif_name_in_env(env, name) = verifier si NAME est déjà present dans env
+- add_line(env, name, value) = j'ajoute la ligne dans env (attention si c'est avec valeur ou non)
+- replace_value_env (env, name, NULL) = je remplace la value d'une variable déjà existente soit par rien "" soit par la VALUE
+- 

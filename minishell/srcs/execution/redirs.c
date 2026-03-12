@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/05 18:21:11 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/11 15:38:05 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/12 16:13:58 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -86,7 +86,7 @@ void	redirections(t_redir *redirs)
 
 	while (redirs)
 	{
-		file = redirs->u_data.target;
+		file = redirs->target;
 		if (redirs->type == OP_IN)
 		{
 			fd = open(file, O_RDONLY);
@@ -116,9 +116,9 @@ void	redirections(t_redir *redirs)
 		}
 		else if (redirs->type == OP_HEREDOC)
 		{
-			if (dup2(redirs->u_data.fd, STDIN_FILENO) < 0)
+			if (dup2(redirs->fd, STDIN_FILENO) < 0)
 				return ; // gerer erreur dup2
-			close(redirs->u_data.fd);
+			close(redirs->fd);
 		}
 		redirs = redirs->next;
 	}

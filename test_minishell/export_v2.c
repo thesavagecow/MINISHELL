@@ -1,0 +1,516 @@
+#include <unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct s_env
+{
+    char            *name;
+    char            *value;
+    struct s_env    *next;
+} t_env;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// OUTILS
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+int ft_strlen(char *str)
+{
+    int len;
+
+    len = 0;
+    while (str[len])
+        len++;
+    return (len);
+}
+
+int ft_strcmp(const char *s1, const char *s2)
+{
+    int i;
+
+    i = 0;
+    while (((unsigned char *)s1)[i] && ((unsigned char *)s2)[i])
+    {
+        if (((unsigned char *)s1)[i] != ((unsigned char *)s2)[i])
+            return (((unsigned char *)s1)[i] - ((unsigned char *)s2)[i]);
+        i++;
+    }
+    return (((unsigned char *)s1)[i] - ((unsigned char *)s2)[i]);
+}
+
+char	*ft_strchr(char *str, char c)
+{
+	while (*str)
+	{
+		if (*str == c)
+			return (str);
+		str++;
+	}
+	if (c == '\0')
+		return (str);
+	return (NULL);
+}
+
+char *ft_strdup(char *src)
+{
+    int i;
+    char *new;
+
+    i = 0;
+    new = NULL;
+    if (!src)
+        return (NULL);
+    new = malloc(sizeof(char) * (ft_strlen(src) + 1));
+    if (!new)
+        return (NULL);
+    while (src[i])
+    {
+        new[i] = src[i];
+        i++;
+    }
+    new[i] = '\0';
+    return (new);
+}
+
+char	*ft_strjoin(char *s1, char *s2)
+{
+	size_t	len;
+	size_t	i;
+	size_t	j;
+	char	*str;
+
+	i = 0;
+	j = 0;
+	if (!s1 || !s2)
+		return (NULL);
+	len = ft_strlen(s1) + ft_strlen(s2);
+	str = malloc(sizeof(char) * (len + 1));
+	if (!str)
+		return (NULL);
+	while (s1[i] != '\0')
+	{
+		str[i] = s1[i];
+		i++;
+	}
+	while (s2[j] != '\0')
+	{
+		str[i + j] = s2[j];
+		j++;
+	}
+	str[i + j] = '\0';
+	return (str);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// CLEANUP
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+void free_env(t_env *env)
+{
+    t_env *tmp;
+
+    while (env)
+    {
+        tmp = env->next;
+        free(env->name);
+        free(env->value);
+        free(env);
+        env = tmp;
+    }
+}
+
+void free_tab(char **tab)
+{
+    int i; 
+
+    i = 0; 
+    while (tab[i])
+    {
+        free(tab[i]);
+        i++;
+    }
+    free(tab);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// GESTION DE LA LISTE CHAINEE  > ENV <  EN TABLEAU
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+char **convert_list_to_tab(t_env *env)
+{
+    int i;
+    t_env *len;
+    char **tab;
+    char *tmp;
+
+    len = env;
+    i = 0;
+    while(len)
+    {
+        len = len->next;
+        i++;
+    }
+    tab = malloc(sizeof(char *) * (i + 1));
+    if (!tab)
+        return (NULL);
+    i = 0;
+    while (env)
+    {
+        tab[i] = ft_strdup(env->name);
+        if (!tab[i])
+            return (free_tab(tab), NULL);
+        tmp = tab[i];
+        tab[i] = ft_strjoin(tmp, "=");
+        free(tmp);
+        if (!tab[i])
+            return (free_tab(tab), NULL);
+        if (env->value)
+        {
+            tmp = tab[i];
+            tab[i] = ft_strjoin(tmp, env->value);
+            free(tmp);
+            if (!tab[i])
+                return (free_tab(tab), NULL);
+        }
+        env = env->next;
+        i++;
+    }
+    tab[i] = NULL;
+    return (tab);
+}
+
+char **sort_tab(char **tab)
+{
+    int i;
+    int j;
+    char *temp;
+
+    i = 0;
+    while (tab[i])
+    {
+        j = i + 1;
+        while (tab[j])
+        {
+            if (ft_strcmp(tab[i], tab[j]) > 0)
+            {
+                temp = tab[i];
+                tab[i] = tab[j];
+                tab[j] = temp;
+            }
+            j++;
+        }
+        i++;
+    }
+    return (tab);
+}
+
+void print_export(char **tab)
+{
+    int i;
+    int j;
+
+    i = 0;
+    while (tab[i])
+    {
+        printf("export ");
+        j = 0;
+        while (tab[i][j] && tab[i][j] != '=')
+        {
+            printf("%c", tab[i][j]);
+            j++;
+        }
+        if (tab[i][j] == '=')
+        {
+            printf("=\"");
+            j++;
+            while (tab[i][j])
+            {
+                printf("%c", tab[i][j]);
+                j++;
+            }
+            printf("\"");
+        }
+        printf("\n");
+        i++;
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// EXTRACT NAME && VALUE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+char *extract_name(char *arg)
+{
+    int i;
+    char *name;
+
+    i = 0;
+    name = NULL;
+    if (!ft_strchr(arg, '='))
+    {
+        name = ft_strdup(arg);
+        if (!name)
+            return (NULL);
+        return (name);
+    }
+    while (arg[i] != '=')
+        i++;
+    name = malloc(sizeof(char) * (i + 1));
+    if (!name)
+        return (NULL);
+    i = 0; 
+    while (arg[i] != '=')
+    {
+        name[i] = arg[i];
+        i++;
+    }
+    name[i] = '\0';
+    return (name);
+}
+
+char *extract_value(char *arg)
+{
+    char *value;
+    while (*arg != '=')
+        arg++;
+    arg++;
+    value = ft_strdup(arg);
+    if (!value)
+        return (NULL);
+    return (value);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// GESTION DU TABLEAU  > ENVP < EN LISTE CHAINEE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+t_env *new_node(char *env_line)
+{
+    t_env *node;
+
+    node = malloc(sizeof(t_env));
+    if (!node)
+        return (NULL);
+    node->name = extract_name(env_line);
+    node->value = extract_value(env_line);
+    node->next = NULL;
+    if (!node->name || !node->value)
+    {
+        free(node->name);
+        free(node->value);
+        free(node);
+        return (NULL);
+    }
+    return (node);
+}
+
+void add_back(t_env **env, t_env *new)
+{
+    t_env *last;
+
+    if(!*env)
+    {
+        *env = new;
+        return ;
+    }
+    last = *env;
+    while (last->next)
+        last = last->next;
+    last->next = new;
+}
+
+t_env *convert_tab_to_list(char **envp)
+{
+    t_env *env;
+    t_env *node;
+    int i;
+
+    i = 0;
+    env = NULL;
+    node = NULL;
+    while (envp[i])
+    {
+        node = new_node(envp[i]);
+        if (!node)
+            return (free_env(env), NULL);
+        add_back(&env, node);
+        i++;
+    }
+    return (env);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// VERIFICATION DE NAME
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+int is_letter(char a)
+{
+    if ((a >= 'A' && a <= 'Z') || (a >= 'a' && a <= 'z'))
+        return (1);
+    return (0);
+}
+
+int is_nb(char nb)
+{
+    if (nb >= '0' && nb <= '9')
+        return (1);
+    return (0);
+}
+
+int verif_name(char *arg)
+{
+    int i;
+
+    i = 0;
+    if (arg[0] != '_' && !is_letter(arg[0]))
+            return (0);
+    while (arg[i])
+    {
+        if (arg[i] != '_' && !is_letter(arg[i]) && !is_nb(arg[i]) )
+            return (0);
+        i++;
+    }
+    return (1);
+}
+
+int verif_name_in_env(t_env *env, char *name)
+{
+    while(env)
+    {
+        if (ft_strcmp(env->name, name) == 0)
+            return (1);
+        env = env->next;
+    }
+    return (0);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// MODIFICATION DE LA LISTE CHAINEE ENV
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+void add_line(t_env *env, char *name, char *value)
+{
+    t_env *new; 
+    t_env *tmp;
+
+    new = malloc(sizeof(t_env));
+    if (!new)
+        return ;
+    new->name = ft_strdup(name);
+    if (!new->name)
+        return (free(new));
+    if (value)
+    {
+        new->value = ft_strdup(value);
+        if (!new->value)
+            return (free(new->name), free(new));
+    }
+    else
+    {
+        new->value = ft_strdup("");
+        if(!new->value)
+            return ;
+    }
+    new->next = NULL;
+    tmp = env;
+    while (tmp->next)
+        tmp = tmp->next;
+    tmp->next = new;
+}
+
+void replace_value_env(t_env *env, char *name, char *value)
+{
+    while (env)
+    {
+        if (ft_strcmp(env->name, name) == 0)
+        {
+            free(env->value);
+            if (value)
+            {
+                env->value = ft_strdup(value);
+                if (!env->value)
+                    return ;
+            }
+            else
+                env->value = NULL;
+            return ;
+        }
+        env = env->next;
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// FONCTION PRINCIPALE
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+int add_export(char **argv, t_env *env)
+{
+    char *name; 
+    char *value; 
+    char *equal;
+    int i; 
+
+    name = NULL;
+    value = NULL;
+    i = 2;
+    while (argv[i])
+    {
+        equal = ft_strchr(argv[i], '=');
+        if (!equal) // CAS 1 (ex: export HELLO)
+        {
+            name = argv[i];
+            if (!verif_name(name))
+                return (printf("minishell: export: `%s\': not a valid identifier\n", name), 1);
+            if (!verif_name_in_env(env, name))
+                return (add_line(env, name, NULL), 0);
+            return (0);
+        }
+        else // CAS 2 ET 3
+        {
+            name = extract_name(argv[i]);
+            if (!name)
+                return (1);
+            if (!verif_name(name))
+                return (printf("minishell: export: `%s\': not a valid identifier\n", name), free(name), 1);
+            value = extract_value(argv[i]);
+            if (!value) // pb ici value n'est pas null mais vide 
+            {
+                if (!verif_name_in_env(env, name))
+                    return (add_line(env, name, ""), free(name), 0);
+                return (replace_value_env(env, name, ""), free(name), 0);
+            }
+            if (!verif_name_in_env(env, name))
+                    return (add_line(env, name, value), free(name), free(value), 0);
+            return (replace_value_env(env, name, value), free(name), free(value), 0);
+        }
+        i++;
+    }
+    return (0);
+}
+
+int builtin_export(char **argv, t_env *env)
+{
+    char **tab_env;
+    int retour;
+
+    tab_env = NULL;
+    if (!argv[2] || ft_strcmp(argv[2], "--") == 0) // 1 pour minishell
+    {
+        tab_env = convert_list_to_tab(env);
+        if (!tab_env)
+            return (1);
+        return (sort_tab(tab_env), print_export(tab_env), free_tab(tab_env), 0);
+    }
+    retour = add_export(argv, env);
+    return (retour);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// MAIN
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+int main (int ac, char **argv, char **envp)
+{
+    t_env *env;
+
+    env = NULL;
+    if (ac < 1)
+        return (1);
+    env = convert_tab_to_list(envp);
+    if (!env)
+        return (1);
+    if (ft_strcmp(argv[1], "export") == 0)
+        return (builtin_export(argv, env), free_env(env), 0);
+    free_env(env);
+    return(0);
+}

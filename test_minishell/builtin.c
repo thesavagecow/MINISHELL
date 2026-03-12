@@ -363,7 +363,102 @@ int verif_name(char *arg)
     return (1);
 }
 
-int add_export(char **argv, t_env *env)
+char *extract_name(char *arg)
+{
+    int i;
+    char *name;
+
+    i = 0;
+    name = NULL;
+    if (!ft_strchr(arg, "="))
+    {
+        name = ft_strdup(arg);
+        if (!name)
+            return (NULL);
+        return (name);
+    }
+    
+    while (arg[i] != '=')
+        i++;
+    name = malloc(sizeof(char) * (i + 1));
+    if (!name)
+        return (NULL);
+    i = 0; 
+    while (arg[i] != '=')
+    {
+        name[i] = arg[i];
+        i++;
+    }
+    name[i] = '\0';
+    return (name);
+}
+
+char *extract_value(char *arg)
+{
+    int i;
+    int len;
+    int pos_equal;
+    char *value;
+
+    i = 0;
+    while (arg[i] != '=')
+        i++;
+    pos_equal = i;
+    len = 0;
+    while (arg[i])
+    {
+        len++;
+        i++;
+    }
+    value = malloc(sizeof(char) * (len + 1));
+    if (!value)
+        return (NULL);
+    i = 0;
+    while (arg[pos_equal])
+    {
+        value[i] = arg[pos_equal];
+        pos_equal++;
+        i++;
+    }
+    value[i] = '\0';
+    return (value);
+}
+
+int	ft_strncmp(const char *s1, const char *s2, size_t n)
+{
+	size_t			i;
+	unsigned char	*str1;
+	unsigned char	*str2;
+
+	i = 0;
+	str1 = (unsigned char *)s1;
+	str2 = (unsigned char *)s2;
+	while (i < n && (str1[i] != '\0' && str2[i] != '\0'))
+	{
+		if (str1[i] != str2[i])
+			return (str1[i] - str2[i]);
+		i++;
+	}
+	if (i == n)
+		return (0);
+	return (str1[i] - str2[i]);
+}
+
+int verif_name_in_env(t_env *env, char *name)
+{
+    int len;
+
+    len = ft_strlen(name);
+    while(env)
+    {
+        if (ft_strncmp(env->line, name, len) == 0 && (env->line[len] == '=' || env->line[len] == '\0'))
+            return (1);
+        env = env->next;
+    }
+    return (0);
+}
+
+int add_export(char **argv, t_env *env) // changer le nom de la fonction
 {
     int i;
     char *name;
@@ -377,22 +472,38 @@ int add_export(char **argv, t_env *env)
         //return (printf("minishell: %s: %c%c: invalid option\n", argv[1], argv[2][0], argv[2][1]), 2);
     while (argv[i])
     {
-        // CAS 1 export VAR
         equal = ft_strchr(argv[i], '=');
-        if (!equal)
+        if (!equal) // cas 1 (ex : export HELLO)
         {
             name = argv[i];
             if (!verif_name(name))
-                return (printf("minishell: export: `%s\': not a valid identifier\n", name), 1);
-            else
-            {
-                // ajouter dans export a copy_envp s'il n'existe pas déjà
-            }
+                return (printf("minishell: export: `%s\': not a valid identifier\n", name), free(name), 1);
+            if (!verif_name_in_env(env, name))
+                return (add_line(env, name, NULL, equal), free(name), 0);
+            return (free(name), 0); // je ne fais rien s'il existe déjà ?
         }
         else 
         {
-            // CAS 2 export VAR=value
-            // CAS 3 export VAR=
+            name = extract_name(argv[i]);
+            if (!name)
+                return (1);
+            if (!arg_with_value)
+            {
+                value = NULL;
+                if (!verif_name(name))
+                    return (printf("minishell: export: `%s\': not a valid identifier\n", name), free(name), 1);
+                if (!verif_name_in_env(env, name))
+                    return (add_line(env, name, NULL, equal), free(name), 0);
+                return (replace_value_env(env, name, NULL), free(name), 0);
+            }
+            value = extract_value(argv[i]);
+            if (!value)
+                return (free(name), 1);
+            if (!verif_name(name))
+                    return (printf("minishell: export: `%s\': not a valid identifier\n", name), free(name), free(value), 1);
+                if (!verif_name_in_env(env, name))
+                    return (add_line(env, name, value, equal), free(name), free(value), 0);
+                return (replace_value_env(env, name, value), free(name), free(value), 0);
         }
         i++;
     }
@@ -404,13 +515,16 @@ int builtin_export(char **argv, t_env *env)
     char **tab_env;
     int retour;
 
-    tab_env = convert_list_to_tab(env);
-    if (!tab_env)
-        return (1);
+    tab_env = NULL;
     if (!argv[2] || ft_strcmp(argv[2], "--") == 0) // 1 pour minishell
-        return (sort_env(tab_env), print_export(tab_env), free_tab(env), 0)
+    {
+        tab_env = convert_list_to_tab(env);
+        if (!tab_env)
+            return (1);
+        return (sort_env(tab_env), print_export(tab_env), free_tab(tab_env), 0);
+    }
     retour = add_export(argv, env);
-    return (free_tab(tab_env), retour);
+    return (retour);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -437,6 +551,18 @@ int builtin_env(t_env *env)
 
 } */
 
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// EXIT
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/*
+int builtin_exit(char **argv)
+{
+	
+}
+*/
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // MAIN
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -444,8 +570,9 @@ int main(int ac, char **argv, char **envp)
 {
     t_env *env;
 
+    env = NULL;
     if (ac == 1)
-        return (0);
+        return (1);
     env = convert_tab_to_list(envp);
     if (!env)
         return (1);
@@ -459,16 +586,8 @@ int main(int ac, char **argv, char **envp)
         return (builtin_pwd(argv));
     if (ft_strcmp(argv[1], "export") == 0) // pas fini d'implémenter
         return (builtin_export(argv, env));
-    if (ft_strcmp(argv[1], "env") == 0) // changer il faut afficher en liste chainée
+    if (ft_strcmp(argv[1], "env") == 0)
         return(builtin_env(envp, env));
     free_list(env);
     return (0);
 }
-
-/*
-
-int builtin_exit(char **argv)
-{
-	
-}
-*/
