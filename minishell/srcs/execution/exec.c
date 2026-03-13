@@ -6,14 +6,12 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/06 15:27:44 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/06 18:51:24 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/13 16:36:38 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
-// ATTENTION A NE FAIRE QU'UN WRITE PAR COMMANDE
 
 #include "../include/minishell.h"
-
 
 static int	exec_direct(char *const path,
 	char *const argv[], char *const envp[])

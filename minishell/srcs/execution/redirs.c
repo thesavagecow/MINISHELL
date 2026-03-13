@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/05 18:21:11 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/12 16:13:58 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/13 18:59:46 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,14 +16,19 @@
 // GENERALE
 ////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////
-// Attention je dois stocker envp dans un nouveau tab de string pour ne pas
-	//modifier directement le envp
+// Attention je dois stocker envp dans une liste chainée de string pour ne pas
+	//modifier directement le envp (voir fichier builtin)
 	// peut-etre faire une structure avec : 
 		// shell->env
 		// shell->command
 		// shell->status
 		// shell->redirs
 ////////////////////////////////////////////////////////////////////////////////
+
+
+
+
+
 
 ////////////////////////////////////////////////////////////////////////////////
 // CLEAN STRUCT
@@ -194,6 +199,11 @@ int exec_one_cmd(t_command *cmd, char **envp)
 	}
 	// implementer l'enfant en veillant a la strat des exits, retour status et waitpid
 	pid = fork();
+	if (pid < 0)
+	{
+		perror("fork");
+		return (1);
+	}
 	if (pid == 0)
 	{
 		redirections(cmd->redirs);
@@ -214,6 +224,11 @@ int exec_multi_commands(t_command *cmd, char **envp)
 	{
 		pipe(pipefd);
 		pid = fork ();
+		if (pid < 0)
+		{
+			perror("fork");
+			return (1);
+		}
 		if (pid == 0)
 		{
 			if (prev_fd != -1)
