@@ -281,17 +281,20 @@ char *extract_value(char *arg)
 t_env *new_node(char *env_line)
 {
     t_env *node;
+    char *equal;
 
     node = malloc(sizeof(t_env));
     if (!node)
         return (NULL);
+    equal = ft_strchr(env_line, '=');
     node->name = extract_name(env_line);
-    node->value = extract_value(env_line);
+    if (equal)
+        node->value = extract_value(env_line);
+    else
+        node->value = NULL;
     node->next = NULL;
-    if (!node->name || !node->value)
+    if (!node->name)
     {
-        free(node->name);
-        free(node->value);
         free(node);
         return (NULL);
     }
@@ -355,6 +358,8 @@ int verif_name(char *arg)
     int i;
 
     i = 0;
+    if (!arg || arg[0] == '\0')
+        return (0);
     if (arg[0] != '_' && !is_letter(arg[0]))
             return (0);
     while (arg[i])
@@ -380,7 +385,7 @@ int verif_name_in_env(t_env *env, char *name)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // MODIFICATION DE LA LISTE CHAINEE ENV
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////
-void add_line(t_env *env, char *name, char *value)
+void add_line(t_env *env, char *name, char *value, char *equal)
 {
     t_env *new; 
     t_env *tmp;
@@ -399,9 +404,18 @@ void add_line(t_env *env, char *name, char *value)
     }
     else
     {
-        new->value = ft_strdup("");
-        if(!new->value)
-            return ;
+        if (equal)
+        {
+            new->value = ft_strdup("");
+            if(!new->value)
+            {
+                free(new->name);
+                free(new);
+                return ;
+            }
+        }
+        else 
+            new->value = NULL;
     }
     new->next = NULL;
     tmp = env;
@@ -440,10 +454,12 @@ int add_export(char **argv, t_env *env)
     char *value; 
     char *equal;
     int i; 
+    int retour;
 
     name = NULL;
     value = NULL;
     i = 2;
+    retour = 0;
     while (argv[i])
     {
         equal = ft_strchr(argv[i], '=');
@@ -451,10 +467,14 @@ int add_export(char **argv, t_env *env)
         {
             name = argv[i];
             if (!verif_name(name))
-                return (printf("minishell: export: `%s\': not a valid identifier\n", name), 1);
+            {
+                printf("minishell: export: `%s': not a valid identifier\n", name);
+                retour = 1;
+                i++;
+                continue ;
+            }
             if (!verif_name_in_env(env, name))
-                return (add_line(env, name, NULL), 0);
-            return (0);
+                add_line(env, name, NULL, equal);
         }
         else // CAS 2 ET 3
         {
@@ -462,21 +482,34 @@ int add_export(char **argv, t_env *env)
             if (!name)
                 return (1);
             if (!verif_name(name))
-                return (printf("minishell: export: `%s\': not a valid identifier\n", name), free(name), 1);
+            {
+                printf("minishell: export: `%s': not a valid identifier\n", argv[i]);
+                free(name);
+                retour = 1;
+                i++;
+                continue ;
+            }
             value = extract_value(argv[i]);
-            if (!value) // pb ici value n'est pas null mais vide 
+            if (*value == '\0') 
             {
                 if (!verif_name_in_env(env, name))
-                    return (add_line(env, name, ""), free(name), 0);
-                return (replace_value_env(env, name, ""), free(name), 0);
+                    add_line(env, name, "", equal);
+                else 
+                    replace_value_env(env, name, "");
             }
-            if (!verif_name_in_env(env, name))
-                    return (add_line(env, name, value), free(name), free(value), 0);
-            return (replace_value_env(env, name, value), free(name), free(value), 0);
+            else 
+            {
+                if (!verif_name_in_env(env, name))
+                    add_line(env, name, value, equal);
+                else 
+                    replace_value_env(env, name, value); 
+            }
+            free(name); 
+            free(value);
         }
         i++;
     }
-    return (0);
+    return (retour);
 }
 
 int builtin_export(char **argv, t_env *env)
@@ -502,15 +535,23 @@ int builtin_export(char **argv, t_env *env)
 int main (int ac, char **argv, char **envp)
 {
     t_env *env;
+    int retour;
 
     env = NULL;
-    if (ac < 1)
+    if (ac <= 1)
         return (1);
     env = convert_tab_to_list(envp);
     if (!env)
         return (1);
     if (ft_strcmp(argv[1], "export") == 0)
-        return (builtin_export(argv, env), free_env(env), 0);
+    {
+        retour = builtin_export(argv, env);
+        return (free_env(env), retour);
+    }
+    if (ft_strcmp(argv[1], "unset") == 0)
+    {
+        retour = builtin_unset(argv, env);
+    }
     free_env(env);
     return(0);
 }
