@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/05 18:21:11 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/14 10:48:08 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/14 12:56:31 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -261,7 +261,6 @@ int execute(t_command *cmd, char **envp)
 		return (exec_one_cmd(cmd, envp));
 	return (exec_multi_commands(cmd, envp));
 }
-
 
 ////////////////////////////////////////////////////////////////////////////////
 // TRASH

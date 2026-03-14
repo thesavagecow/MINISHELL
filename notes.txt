@@ -10,7 +10,26 @@
 
 
 
-
+➜  ~ env -i bash --posix
+bash-5.2$ env
+PWD=/home/thesavagecow
+SHLVL=1
+_=/usr/bin/env
+bash-5.2$ env
+PWD=/home/thesavagecow
+SHLVL=1
+_=/usr/bin/env
+bash-5.2$ env -i bash --posix
+bash-5.2$ env
+PWD=/home/thesavagecow
+SHLVL=1                                 /// VOIR PLUS BAS 
+_=/usr/bin/env
+bash-5.2$ bash --posix
+bash-5.2$ env
+PWD=/home/thesavagecow
+_=/usr/bin/env
+SHLVL=2 >>>>>>>> ATTENTION dans minishell quand tu relances ./minshell ca doit incrémenter
+bash-5.2$
 
 
 
