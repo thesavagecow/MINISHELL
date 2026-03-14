@@ -19,6 +19,9 @@
 #include <fcntl.h>
 #include <errno.h>
 #include <signal.h>
+#include <readline/readline.h>
+#include <readline/history.h>
+#include <string.h>
 
 typedef struct s_redir
 {
@@ -224,8 +227,8 @@ void free_tab(char **tab)
     free(tab);
 }
 
-///////////////////////////////////////////////////////////////////////////////
-// GESTION DES ERREURS DE REDIRECTIONS
+////////////////////////////////////////////////////////////////////////////////
+// AFFICHAGE MESSAGE D'ERREURS DES REDIRECTIONS
 ////////////////////////////////////////////////////////////////////////////////
 t_redir *get_redir_index(t_command *cmd, int index)
 {
@@ -247,23 +250,26 @@ t_redir *get_redir_index(t_command *cmd, int index)
 void print_redir_error(t_redir_error *err, t_command *cmd)
 {
     t_redir *redir;
+    int index;
 
-    redir = get_redir_index(cmd, err->io.redir_index);
     if (err->type == REDIR_ERR_IO)
-    {
+        index = err->io.redir_index;
+    else 
+        index = err->redir_index;
+    redir = get_redir_index(cmd, index);
+    if (!redir)
+        return;
+    if (err->type == REDIR_ERR_IO)
         fprintf(stderr, "minishell: %s: %s\n", 
             redir->u_data.target,
             strerror(err->io.err_no));
-    }
-    else if (err->type == REDIR_ERR_AMBIGOUS)
-    {
-        fprintf(stderr, "minishell: %s: ambigous redirect\n", 
+    else if (err->type == REDIR_ERR_AMBIGUOUS)
+        fprintf(stderr, "minishell: %s: ambiguous redirect\n", 
         redir->u_data.target);
-    }
 }
 
-///////////////////////////////////////////////////////////////////////////////
-// GESTION DES ERREURS D'EXECUTION
+////////////////////////////////////////////////////////////////////////////////
+// AFFICHAGE MESSAGE D'ERREURS D'EXECUTION
 ////////////////////////////////////////////////////////////////////////////////
 t_command *get_exec_index(t_command *cmd, int index)
 {
@@ -283,12 +289,213 @@ t_command *get_exec_index(t_command *cmd, int index)
 void print_exec_error(t_exec_error *err, t_command *cmd)
 {
     t_command *err_cmd;
+    int index;
 
-    err_cmd = get_exec_index(cmd, err->cmd_index);
+    if (err->type == EXEC_ERR_SYS)
+        index = err->sys.cmd_index;
+    else
+        index = err->cmd_index;
+    err_cmd = get_exec_index(cmd, index);
+    if (!err_cmd || !err_cmd->argv || !err_cmd->argv[0])
+        return;
     if (err->type == EXEC_ERR_CMD_NOT_FOUND)
-    {
+        fprintf(stderr, "minishell: %s: command not found\n", 
+            err_cmd->argv[0]);
+    else if (err->type == EXEC_ERR_NO_SUCH_FILE)
+        fprintf(stderr, "minishell: %s: No such file or directory\n", 
+            err_cmd->argv[0]);
+    else if (err->type == EXEC_ERR_PERMISSION)
+        fprintf(stderr, "minishell: %s: Permission denied\n", 
+            err_cmd->argv[0]);
+    else if (err->type == EXEC_ERR_IS_DIR)
+        fprintf(stderr, "minishell: %s: Is a directory\n", 
+            err_cmd->argv[0]);
+    else if (err->type == EXEC_ERR_SYS)
         fprintf(stderr, "minishell: %s: %s\n", 
-            err_cmd->argv[0],
-            strerror(err->err_no));
-    }
+            err_cmd->argv[0], strerror(err->sys.err_no));
+    else if (err->type == EXEC_ERR_NOMEM)
+            fprintf(stderr, "minishell: memory allocation error\n");
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// TABLEAU ENVP EN LISTE CHAINEE ENV
+////////////////////////////////////////////////////////////////////////////////
+t_env *new_node(char *env_line)
+{
+    t_env *node;
+    char *equal;
+
+    node = malloc(sizeof(t_env));
+    if (!node)
+        return (NULL);
+    equal = ft_strchr(env_line, '=');
+    node->name = extract_name(env_line);
+    if (equal)
+        node->value = extract_value(env_line);
+    else
+        node->value = NULL;
+    node->next = NULL;
+    if (!node->name)
+    {
+        free(node);
+        return (NULL);
+    }
+    return (node);
+}
+
+void add_back(t_env **env, t_env *new)
+{
+    t_env *last;
+
+    if(!*env)
+    {
+        *env = new;
+        return ;
+    }
+    last = *env;
+    while (last->next)
+        last = last->next;
+    last->next = new;
+}
+
+t_env *convert_tab_to_list(char **envp)
+{
+    t_env *env;
+    t_env *node;
+    int i;
+
+    i = 0;
+    env = NULL;
+    node = NULL;
+    while (envp[i])
+    {
+        node = new_node(envp[i]);
+        if (!node)
+            return (free_env(env), NULL);
+        add_back(&env, node);
+        i++;
+    }
+    return (env);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// LISTE CHAINEE ENV EN TABLEAU ENVP
+////////////////////////////////////////////////////////////////////////////////
+char **convert_list_to_tab(t_env *env)
+{
+    int i;
+    t_env *len;
+    char **tab;
+    char *tmp;
+
+    len = env;
+    i = 0;
+    while(len)
+    {
+        len = len->next;
+        i++;
+    }
+    tab = malloc(sizeof(char *) * (i + 1));
+    if (!tab)
+        return (NULL);
+    i = 0;
+    while (env)
+    {
+        tab[i] = ft_strdup(env->name);
+        if (!tab[i])
+            return (free_tab(tab), NULL);
+        tmp = tab[i];
+        tab[i] = ft_strjoin(tmp, "=");
+        free(tmp);
+        if (!tab[i])
+            return (free_tab(tab), NULL);
+        if (env->value)
+        {
+            tmp = tab[i];
+            tab[i] = ft_strjoin(tmp, env->value);
+            free(tmp);
+            if (!tab[i])
+                return (free_tab(tab), NULL);
+        }
+        env = env->next;
+        i++;
+    }
+    tab[i] = NULL;
+    return (tab);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// EXECUTION D'UNE COMMMANDE
+////////////////////////////////////////////////////////////////////////////////
+
+
+static int	exec_direct(char *const path,
+	char **const argv, t_env *env, int cmd_index, t_exec_error *err)
+{
+    char **envp;
+
+    envp = convert_list_to_tab(env);
+    if (!envp)
+    {
+        err->type = EXEC_ERR_NOMEM;
+        err->cmd_index = cmd_index;
+        return (1);
+    }
+	execve(path, argv, envp);
+    {
+
+    }
+	if (errno == ENOENT || errno == ENOTDIR)
+		return (perror(argv[0]), 127);
+	if (errno == EACCES || errno == EISDIR || errno == ENOEXEC)
+		return (perror(argv[0]), 126);
+	return (perror(argv[0]), 1);
+}
+
+int	exec(t_command *cmd, t_env *env, int cmd_index, t_exec_error *err)
+{
+	if (cmd->argv && (!cmd->argv[0] || cmd->argv[0][0] == '\0'))
+    {
+        err->type = EXEC_ERR_CMD_NOT_FOUND;
+        err->cmd_index = cmd_index;
+        return (127);
+    }
+	if (ft_strchr(cmd->argv[0], '/'))
+		return (exec_direct(cmd->argv[0], cmd->argv, env, cmd_index, err));
+	return (exec_from_path(cmd->argv, env, cmd_index, err)):
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// LE MAIN
+////////////////////////////////////////////////////////////////////////////////
+
+int	main(int ac, char **av, char **envp)
+{
+	char	*line;
+	int		status;
+    t_env   *env;
+
+    env = NULL;
+    line = NULL;
+    av = NULL;
+    if (ac != 1)
+        return (1); 
+    env = convert_tab_to_list(envp);
+    if (!env)
+        return (1);
+	status = 0; /* inutilise ici */
+	while (1)
+	{
+		line = readline("minishell> ");
+		if (line == NULL) /* Ctrl-D */
+			return (status);
+		if (strcmp(line, "exit") == 0)
+			return (free(line), status);
+		if (line[0] != '\0')
+			add_history(line);
+		free(line);
+	}
+    free_env(env);
+}
+
+/* cc src/read.c -lreadline -o minishell */

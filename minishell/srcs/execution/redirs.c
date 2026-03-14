@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/05 18:21:11 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/13 18:59:46 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/14 10:48:08 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -208,7 +208,6 @@ int exec_one_cmd(t_command *cmd, char **envp)
 	{
 		redirections(cmd->redirs);
 		exec(cmd, envp);
-		exit (1); // changer pour ne pas utiliser l'exit
 	}
 	waitpid(pid, &status, 0);
 	return (WEXITSTATUS(status));
