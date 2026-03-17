@@ -1,0 +1,1292 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   execution.c                                        :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/03/13 18:15:49 by lporrett          #+#    #+#             */
+/*   Updated: 2026/03/13 18:15:49 by lporrett         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+////////////////////////////////////////////////////////////////////////////////
+// LA LIBRAIRIE
+////////////////////////////////////////////////////////////////////////////////
+#include <unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <fcntl.h>
+#include <errno.h>
+#include <signal.h>
+#include <readline/readline.h>
+#include <readline/history.h>
+#include <string.h>
+
+typedef struct s_redir
+{
+	t_operator_type	type;
+	union
+	{
+		char	*target;
+		int		fd;
+	}	u_data;
+	struct s_redir	*next;
+}	t_redir;
+
+typedef struct s_command
+{
+	char				**argv;
+	t_redir				*redirs;
+	struct s_command	*next;
+}	t_command;
+
+typedef struct s_env
+{
+    char            *name;
+    char            *value;
+    struct s_env    *next;
+} t_env;
+
+// gestion des erreurs pour les redirections 
+typedef enum e_syscall_kind
+{
+	SYSCALL_OPEN,
+	SYSCALL_DUP2,
+	SYSCALL_CLOSE, //enlever ?
+	SYSCALL_PIPE, //enlever ?
+    SYSCALL_EXECVE,
+}	t_syscall_kind;
+
+typedef enum e_redir_error_type
+{
+	REDIR_ERR_AMBIGUOUS,
+	REDIR_ERR_IO,
+	REDIR_ERR_NOMEM
+}	t_redir_error_type;
+
+typedef struct s_redir_error
+{
+	t_redir_error_type	type;
+	union
+	{
+		int				redir_index;
+		struct
+		{
+			int				redir_index;
+			t_syscall_kind	syscall;
+			int				err_no;
+		} io;
+		int				err_no;
+	};
+}	t_redir_error;
+
+// gestion des erreurs pour l'éxécution
+typedef enum e_exec_error_type
+{
+	EXEC_ERR_CMD_NOT_FOUND,
+	EXEC_ERR_NO_SUCH_FILE,
+	EXEC_ERR_PERMISSION,
+	EXEC_ERR_IS_DIR,
+	EXEC_ERR_SYS,
+	EXEC_ERR_NOMEM
+}	t_exec_error_type;
+
+typedef struct s_exec_error
+{
+	t_exec_error_type	type;
+	union
+	{
+		int				cmd_index;
+		struct
+		{
+			int				cmd_index;
+			t_syscall_kind	syscall;
+			int				err_no;
+		} sys;
+		int				err_no;
+	};
+}	t_exec_error;
+
+////////////////////////////////////////////////////////////////////////////////
+// LES OUTILS
+////////////////////////////////////////////////////////////////////////////////
+int ft_strlen(char *str)
+{
+    int len;
+
+    len = 0;
+    while (str[len])
+        len++;
+    return (len);
+}
+
+int ft_strcmp(const char *s1, const char *s2)
+{
+    int i;
+
+    i = 0;
+    while (((unsigned char *)s1)[i] && ((unsigned char *)s2)[i])
+    {
+        if (((unsigned char *)s1)[i] != ((unsigned char *)s2)[i])
+            return (((unsigned char *)s1)[i] - ((unsigned char *)s2)[i]);
+        i++;
+    }
+    return (((unsigned char *)s1)[i] - ((unsigned char *)s2)[i]);
+}
+
+char	*ft_strchr(char *str, char c)
+{
+	while (*str)
+	{
+		if (*str == c)
+			return (str);
+		str++;
+	}
+	if (c == '\0')
+		return (str);
+	return (NULL);
+}
+
+char *ft_strdup(char *src)
+{
+    int i;
+    char *new;
+
+    i = 0;
+    new = NULL;
+    if (!src)
+        return (NULL);
+    new = malloc(sizeof(char) * (ft_strlen(src) + 1));
+    if (!new)
+        return (NULL);
+    while (src[i])
+    {
+        new[i] = src[i];
+        i++;
+    }
+    new[i] = '\0';
+    return (new);
+}
+
+char	*ft_strjoin(char *s1, char *s2)
+{
+	size_t	len;
+	size_t	i;
+	size_t	j;
+	char	*str;
+
+	i = 0;
+	j = 0;
+	if (!s1 || !s2)
+		return (NULL);
+	len = ft_strlen(s1) + ft_strlen(s2);
+	str = malloc(sizeof(char) * (len + 1));
+	if (!str)
+		return (NULL);
+	while (s1[i] != '\0')
+	{
+		str[i] = s1[i];
+		i++;
+	}
+	while (s2[j] != '\0')
+	{
+		str[i + j] = s2[j];
+		j++;
+	}
+	str[i + j] = '\0';
+	return (str);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// INITIALISATION DES STRUCTURES D'ERREUR
+////////////////////////////////////////////////////////////////////////////////
+
+void init_err_exec(t_exec_error *err_exec)
+{
+    err_exec->type = EXEC_ERR_NOMEM;
+    err_exec->cmd_index = 0;
+    err_exec->err_no = 0;
+    err_exec->sys.cmd_index = 0;
+    err_exec->sys.syscall = SYSCALL_OPEN;
+    err_exec->sys.err_no = 0;
+}
+
+void init_err_redir(t_redir_error *err_redir)
+{
+    err_redir->type = REDIR_ERR_NOMEM;
+    err_redir->io.redir_index = 0;
+    err_redir->io.syscall = SYSCALL_OPEN;
+    err_redir->io.err_no = 0;
+    err_redir->err_no = 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// LES CLEANUP 
+////////////////////////////////////////////////////////////////////////////////
+void free_env(t_env *env)
+{
+    t_env *tmp;
+
+    if (!env)
+        return ;
+    while (env)
+    {
+        tmp = env->next;
+        free(env->name);
+        free(env->value);
+        free(env);
+        env = tmp;
+    }
+}
+
+void free_tab(char **tab)
+{
+    int i; 
+
+    if (!tab)
+        return ;
+    i = 0; 
+    while (tab[i])
+    {
+        free(tab[i]);
+        i++;
+    }
+    free(tab);
+}
+
+void	free_redirs(t_redir *redirs)
+{
+	t_redir	*tmp;
+
+    if (!redirs)
+        return ;
+	while (redirs)
+	{
+		tmp = redirs->next;
+		if (redirs->type != OP_HEREDOC)
+			free(redirs->u_data.target);
+		else
+			close(redirs->u_data.fd);
+		free(redirs);
+		redirs = tmp;
+	}
+}
+
+void	free_command(t_command *cmd)
+{
+	t_command	*tmp;
+	int			i;
+
+	if (!cmd)
+        return ;
+	while (cmd)
+	{
+		tmp = cmd->next;
+		if (cmd->argv)
+		{
+			i = 0;
+			while (cmd->argv[i])
+			{
+				free(cmd->argv[i]);
+				i++;
+			}
+			free(cmd->argv);
+		}
+		free_redirs(cmd->redirs);
+		free(cmd);
+		cmd = tmp;
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// AFFICHAGE MESSAGE D'ERREURS DES REDIRECTIONS
+////////////////////////////////////////////////////////////////////////////////
+t_redir *get_redir_index(t_command *cmd, int index)
+{
+    t_redir *err_redir;
+    int i;
+
+    i = 0;
+    err_redir = cmd->redirs;
+    while (err_redir)
+    {
+        if (i == index)
+            return (err_redir); 
+        err_redir = err_redir->next;
+        i++;
+    }
+    return (NULL);
+}
+
+void print_redir_error(t_redir_error *err, t_command *cmd)
+{
+    t_redir *redir;
+    int index;
+
+    if (err->type == REDIR_ERR_IO)
+        index = err->io.redir_index;
+    else 
+        index = err->redir_index;
+    redir = get_redir_index(cmd, index);
+    if (!redir)
+        return;
+    if (err->type == REDIR_ERR_IO)
+        fprintf(stderr, "minishell: %s: %s\n", 
+            redir->u_data.target,
+            strerror(err->io.err_no));
+    else if (err->type == REDIR_ERR_AMBIGUOUS)
+        fprintf(stderr, "minishell: %s: ambiguous redirect\n", 
+        redir->u_data.target);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// AFFICHAGE MESSAGE D'ERREURS D'EXECUTION
+////////////////////////////////////////////////////////////////////////////////
+t_command *get_exec_index(t_command *cmd, int index)
+{
+    int i;
+
+    i = 0;
+    while(cmd)
+    {
+        if (i == index)
+            return (cmd);
+        cmd = cmd->next;
+        i++;
+    }
+    return (NULL);
+}
+
+void print_exec_error(t_exec_error *err, t_command *cmd)
+{
+    t_command *err_cmd;
+    int index;
+
+    if (err->type == EXEC_ERR_SYS)
+        index = err->sys.cmd_index;
+    else
+        index = err->cmd_index;
+    err_cmd = get_exec_index(cmd, index);
+    if (!err_cmd || !err_cmd->argv || !err_cmd->argv[0])
+        return;
+    if (err->type == EXEC_ERR_CMD_NOT_FOUND)
+        fprintf(stderr, "minishell: %s: command not found\n", 
+            err_cmd->argv[0]);
+    else if (err->type == EXEC_ERR_NO_SUCH_FILE)
+        fprintf(stderr, "minishell: %s: No such file or directory\n", 
+            err_cmd->argv[0]);
+    else if (err->type == EXEC_ERR_PERMISSION)
+        fprintf(stderr, "minishell: %s: Permission denied\n", 
+            err_cmd->argv[0]);
+    else if (err->type == EXEC_ERR_IS_DIR)
+        fprintf(stderr, "minishell: %s: Is a directory\n", 
+            err_cmd->argv[0]);
+    else if (err->type == EXEC_ERR_SYS)
+        fprintf(stderr, "minishell: %s: %s\n", 
+            err_cmd->argv[0], strerror(err->sys.err_no));
+    else if (err->type == EXEC_ERR_NOMEM)
+            fprintf(stderr, "minishell: memory allocation error\n");
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// TABLEAU ENVP EN LISTE CHAINEE ENV
+////////////////////////////////////////////////////////////////////////////////
+t_env *new_node(char *env_line)
+{
+    t_env *node;
+    char *equal;
+
+    node = malloc(sizeof(t_env));
+    if (!node)
+        return (NULL);
+    equal = ft_strchr(env_line, '=');
+    node->name = extract_name(env_line);
+    if (equal)
+        node->value = extract_value(env_line);
+    else
+        node->value = NULL;
+    node->next = NULL;
+    if (!node->name)
+    {
+        free(node);
+        return (NULL);
+    }
+    return (node);
+}
+
+void add_back(t_env **env, t_env *new)
+{
+    t_env *last;
+
+    if(!*env)
+    {
+        *env = new;
+        return ;
+    }
+    last = *env;
+    while (last->next)
+        last = last->next;
+    last->next = new;
+}
+
+t_env *convert_tab_to_list(char **envp)
+{
+    t_env *env;
+    t_env *node;
+    int i;
+
+    i = 0;
+    env = NULL;
+    node = NULL;
+    while (envp[i])
+    {
+        node = new_node(envp[i]);
+        if (!node)
+            return (free_env(env), NULL);
+        add_back(&env, node);
+        i++;
+    }
+    return (env);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// LISTE CHAINEE ENV EN TABLEAU ENVP
+////////////////////////////////////////////////////////////////////////////////
+char **convert_list_to_tab(t_env *env)
+{
+    int i;
+    t_env *len;
+    char **tab;
+    char *tmp;
+
+    len = env;
+    i = 0;
+    while(len)
+    {
+        len = len->next;
+        i++;
+    }
+    tab = malloc(sizeof(char *) * (i + 1));
+    if (!tab)
+        return (NULL);
+    i = 0;
+    while (env)
+    {
+        tab[i] = ft_strdup(env->name);
+        if (!tab[i])
+            return (free_tab(tab), NULL);
+        tmp = tab[i];
+        tab[i] = ft_strjoin(tmp, "=");
+        free(tmp);
+        if (!tab[i])
+            return (free_tab(tab), NULL);
+        if (env->value)
+        {
+            tmp = tab[i];
+            tab[i] = ft_strjoin(tmp, env->value);
+            free(tmp);
+            if (!tab[i])
+                return (free_tab(tab), NULL);
+        }
+        env = env->next;
+        i++;
+    }
+    tab[i] = NULL;
+    return (tab);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// DECOUPER LE PATH
+////////////////////////////////////////////////////////////////////////////////
+static size_t	count_parts(const char *s)
+{
+	size_t	i;
+	size_t	count;
+
+	i = 0;
+	count = 1;
+	while (s[i] != '\0')
+	{
+		if (s[i] == ':')
+			count++;
+		i++;
+	}
+	return (count);
+}
+
+static char	*dup_part(const char *s, size_t start, size_t end)
+{
+	char	*part;
+	size_t	i;
+	size_t	len;
+
+	len = end - start;
+	if (len == 0)
+		len = 1;
+	part = (char *)malloc(len + 1);
+	if (!part)
+		return (NULL);
+	if (end == start)
+		part[0] = '.';
+	else
+	{
+		i = 0;
+		while (start + i < end)
+		{
+			part[i] = s[start + i];
+			i++;
+		}
+	}
+	part[len] = '\0';
+	return (part);
+}
+
+static int	fill_parts(char **tab, const char *s)
+{
+	size_t	i;
+	size_t	j;
+	size_t	start;
+
+	i = 0;
+	j = 0;
+	start = 0;
+	while (s[i] != '\0')
+	{
+		if (s[i] == ':')
+		{
+			tab[j] = dup_part(s, start, i);
+			if (!tab[j])
+				return (0);
+			j++;
+			start = i + 1;
+		}
+		i++;
+	}
+	tab[j] = dup_part(s, start, i);
+	if (!tab[j])
+		return (0);
+	tab[j + 1] = NULL;
+	return (1);
+}
+
+char	**split_path(const char *s)
+{
+	char	**tab;
+	size_t	i;
+	size_t	parts;
+
+	if (!s || s[0] == '\0')
+		return (NULL);
+	parts = count_parts(s);
+	tab = (char **)malloc(sizeof(char *) * (parts + 1));
+	if (!tab)
+		return (NULL);
+	i = 0;
+	while (i < parts + 1)
+		tab[i++] = NULL;
+	if (!fill_parts(tab, s))
+		return (free_tab(tab), NULL);
+	return (tab);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// TROUVER LE CHEMIN D'UNE COMMANDE
+////////////////////////////////////////////////////////////////////////////////
+char	**get_paths(char *const envp[])
+{
+	int		i;
+	char	*value;
+
+	i = 0;
+	while (envp && envp[i])
+	{
+		if (envp[i][0] == 'P' && envp[i][1] == 'A'
+			&& envp[i][2] == 'T' && envp[i][3] == 'H'
+			&& envp[i][4] == '=')
+		{
+			value = envp[i] + 5;
+			if (*value == '\0')
+				return (NULL);
+			return (split_path(value));
+		}
+		i++;
+	}
+	return (NULL);
+}
+
+char	*join_path(const char *dir, const char *cmd)
+{
+	size_t	i;
+	size_t	j;
+	size_t	dir_len;
+	size_t	cmd_len;
+	char	*path;
+
+	if (!dir || !cmd)
+		return (NULL);
+	dir_len = ft_strlen(dir);
+	cmd_len = ft_strlen(cmd);
+	path = malloc(dir_len + cmd_len + 2);
+	if (!path)
+		return (NULL);
+	i = 0;
+	while (i < dir_len)
+	{
+		path[i] = dir[i];
+		i++;
+	}
+	path[i++] = '/';
+	j = 0;
+	while (j < cmd_len)
+		path[i++] = cmd[j++];
+	path[i] = '\0';
+	return (path);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// EXECUTION D'UNE COMMMANDE
+////////////////////////////////////////////////////////////////////////////////
+int errno_to_bash_code(int err)
+{
+    if (err == ENOENT || err == ENOTDIR)
+		return (127);
+	if (err == EACCES || err == EISDIR || err == ENOEXEC)
+		return (126);
+    return (1);
+}
+
+typedef struct s_path_state
+{
+	int	found_not_exec;
+	int	saved_errno;
+}	t_path_state;
+
+static int	try_candidate(char *dir, t_path_state *st,
+		char **const argv, char **const envp, int cmd_index, t_exec_error *err)
+{
+	char	*candidate;
+
+	candidate = join_path(dir, argv[0]);
+	if (!candidate)
+    {
+        err->type = EXEC_ERR_NOMEM;
+        err->cmd_index = cmd_index;
+        return (2);
+    }
+	execve(candidate, argv, envp);
+	if (errno == EACCES || errno == EISDIR || errno == ENOEXEC)
+	{
+		st->found_not_exec = 1;
+		st->saved_errno = errno;
+	}
+	else if (!st->found_not_exec && errno != ENOENT && errno != ENOTDIR)
+		st->saved_errno = errno;
+	free(candidate);
+	return (0);
+}
+
+static int	exec_from_path(char **const argv, t_env *env, int cmd_index,
+    t_exec_error *err)
+{
+	char			**paths;
+    char            **envp;
+	int				i;
+    int             ret;
+	t_path_state	st;
+
+    paths = NULL;
+    envp = convert_list_to_tab(env);
+    ret = 0;
+    if (!envp)
+    {
+        err->type = EXEC_ERR_NOMEM;
+        err->cmd_index = cmd_index;
+        return (1);
+    }
+	paths = get_paths(envp);
+	if (!paths)
+    {
+        execve(argv[0], argv, envp); // on teste PATH=""
+        err->type = EXEC_ERR_SYS;
+        err->sys.cmd_index = cmd_index;
+        err->sys.syscall = SYSCALL_EXECVE;
+        err->sys.err_no = errno;
+        free_tab(envp);
+	    return (errno_to_bash_code(errno));
+
+    }
+	st.found_not_exec = 0;
+	st.saved_errno = 0;
+	i = 0;
+	while (paths[i])
+	{
+        ret = try_candidate(paths[i], &st, argv, envp, cmd_index, err);
+		if (ret == 2)
+			return (free_tab(paths), free_tab(envp), 1);
+		i++;
+	}
+	free_tab(paths);
+	if (st.found_not_exec)
+    {
+        err->type = EXEC_ERR_SYS;
+        err->sys.cmd_index = cmd_index;
+        err->sys.syscall = SYSCALL_EXECVE;
+        err->sys.err_no = st.saved_errno;
+        free_tab(envp);
+	    return (errno_to_bash_code(st.saved_errno));
+
+    }
+	err->type = EXEC_ERR_CMD_NOT_FOUND;
+    err->cmd_index = cmd_index;
+    free_tab(envp);
+    return (127);
+}
+
+static int	exec_direct(char *const path,
+	char **const argv, t_env *env, int cmd_index, t_exec_error *err)
+{
+    char **envp;
+
+    envp = convert_list_to_tab(env);
+    if (!envp)
+    {
+        err->type = EXEC_ERR_NOMEM;
+        err->cmd_index = cmd_index;
+        return (1);
+    }
+	execve(path, argv, envp);
+    err->type = EXEC_ERR_SYS;
+    err->sys.cmd_index = cmd_index;
+    err->sys.syscall = SYSCALL_EXECVE;
+    err->sys.err_no = errno;
+    free_tab(envp);
+	return (errno_to_bash_code(errno));
+}
+
+int	exec(t_command *cmd, t_env *env, int cmd_index, t_exec_error *err)
+{
+	if (!cmd->argv || !cmd->argv[0] || cmd->argv[0][0] == '\0')
+    {
+        err->type = EXEC_ERR_CMD_NOT_FOUND;
+        err->cmd_index = cmd_index;
+        return (127);
+    }
+	if (ft_strchr(cmd->argv[0], '/'))
+		return (exec_direct(cmd->argv[0], cmd->argv, env, cmd_index, err));
+	return (exec_from_path(cmd->argv, env, cmd_index, err));
+}
+
+
+////////////////////////////////////////////////////////////////////////////////
+// LES REDIRECTIONS
+////////////////////////////////////////////////////////////////////////////////
+int	redirections(t_redir *redirs, t_redir_error *err_redir)
+{
+	int		fd;
+    int     index;
+	char	*file;
+
+    index = 0;
+	while (redirs)
+	{
+		file = redirs->target;
+		if (redirs->type == OP_IN)
+		{
+			fd = open(file, O_RDONLY);
+			if (fd < 0)
+            {
+                err_redir->type = REDIR_ERR_IO;
+                err_redir->io.redir_index = index;
+                err_redir->io.syscall = SYSCALL_OPEN;
+                err_redir->io.err_no = errno;
+                return (1);
+            }
+			if (dup2(fd, STDIN_FILENO) < 0)
+            {
+                err_redir->type = REDIR_ERR_IO;
+                err_redir->io.redir_index = index;
+                err_redir->io.syscall = SYSCALL_DUP2;
+                err_redir->io.err_no = errno;
+                return (1);
+            }
+			close(fd);
+		}
+		else if (redirs->type == OP_OUT)
+		{
+			fd = open(file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+			if (fd < 0)
+            {
+                err_redir->type = REDIR_ERR_IO;
+                err_redir->io.redir_index = index;
+                err_redir->io.syscall = SYSCALL_OPEN;
+                err_redir->io.err_no = errno;
+                return (1);
+            }
+			if (dup2(fd, STDOUT_FILENO) < 0)
+            {
+                err_redir->type = REDIR_ERR_IO;
+                err_redir->io.redir_index = index;
+                err_redir->io.syscall = SYSCALL_DUP2;
+                err_redir->io.err_no = errno;
+                return (1);
+            }
+			close(fd);
+		}
+		else if (redirs->type == OP_APPEND)
+		{
+			fd = open(file, O_WRONLY | O_CREAT | O_APPEND, 0644);
+			if (fd < 0)
+            {
+                err_redir->type = REDIR_ERR_IO;
+                err_redir->io.redir_index = index;
+                err_redir->io.syscall = SYSCALL_OPEN;
+                err_redir->io.err_no = errno;
+                return (1);
+            }
+			if (dup2(fd, STDOUT_FILENO) < 0)
+            {
+                err_redir->type = REDIR_ERR_IO;
+                err_redir->io.redir_index = index;
+                err_redir->io.syscall = SYSCALL_DUP2;
+                err_redir->io.err_no = errno;
+                return (1);
+            }
+			close(fd);
+		}
+		else if (redirs->type == OP_HEREDOC)
+		{
+			if (dup2(redirs->fd, STDIN_FILENO) < 0)
+            {
+                err_redir->type = REDIR_ERR_IO;
+                err_redir->io.redir_index = index;
+                err_redir->io.syscall = SYSCALL_DUP2;
+                err_redir->io.err_no = errno;
+                return (1);
+            }
+			close(redirs->fd);
+		}
+		redirs = redirs->next;
+        index++;
+	}
+    return (0);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// LES BUILTINS
+////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+// ECHO
+////////////////////////////////////////////////////////////////////////////////
+int option_n(char *option)
+{
+    int i;
+
+    if (option[0] != '-')
+        return (0);
+    i = 1;
+    if (option[i] == '\0')
+        return (0);
+    while (option[i] == 'n') 
+        i++;
+    if (option[i] == '\0')
+        return (1);
+    return (0);
+}
+
+int builtin_echo(char **argv)
+{
+	int i;
+    int newline;
+
+	i = 1;
+    newline = 1;
+    while (argv[i] && option_n(argv[i]))
+    {
+        newline = 0;
+        i++;
+    }
+    while(argv[i])
+	{
+		printf("%s", argv[i]);
+		if (argv[i + 1])
+			printf(" ");
+		i++;
+	}
+    if (newline)
+	    printf("\n");
+	return (0);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// CD
+////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+// ATTENTION peut prendre seulement le chemin relatif ou absolu
+// cd ne marche pas pour l'instant, il se lance 
+// dans un process enfant, il faudra le tester dans le minishell voir aussi cd - cd .. etc
+/////////////////////////////////////////////////////////////////////////////////
+t_env *new_env_node(char *name, char *value)
+{
+    t_env *new_node;
+
+    new_node = malloc(sizeof(t_env));
+    if (!new_node)
+        return (NULL);
+    new_node->name = ft_strdup(name);
+    if (!new_node->name)
+        return (free(new_node), NULL);
+    if (value)
+    {
+        new_node->value = ft_strdup(value);
+        if (!new_node->value)
+        {
+            free(new_node->name);
+            free(new_node);
+            return (NULL);
+        }
+    }
+    else 
+        new_node->value = NULL;
+    new_node->next = NULL;
+    return (new_node);
+}
+
+void set_env_value(t_env *env, char *str, char *path)
+{
+    while (env)
+    {
+        if (ft_strcmp(env->name, str) == 0)
+        {
+            free(env->value);
+            env->value = ft_strdup(path);
+            return ;
+        }
+        env = env->next;
+    }
+    return ;
+}
+
+char *get_env_value(t_env *env, char *str)
+{
+    while (env)
+    {
+        if (ft_strcmp(env->name, str) == 0)
+            return (env->value);
+        env = env->next;
+    }
+    return (NULL);
+}
+
+int builtin_cd(char **argv, t_env **env)
+{
+    char cwd[1024];
+	char *dossier;
+
+    dossier = NULL;
+    if (argv[2])
+        return (printf("minishell: cd: too many arguments\n"), 1);
+    if (!getcwd(cwd, sizeof(cwd)))
+        return (printf("minishell: cd: error getting current directory\n"), 1);
+    if (!argv[1])
+    {
+        dossier = get_env_value(*env, "HOME");
+        if (!dossier)
+            return (printf("minishell: cd: HOME not set\n"), 1);
+    }
+    else if (ft_strcmp(argv[1], "-") == 0)
+    {
+        dossier = get_env_value(*env, "OLDPWD");
+        if (!dossier)
+            return (printf("minishell: cd: OLDPWD not set\n"), 1);
+        printf("%s\n", dossier);
+    }
+    else
+	    dossier = argv[1];
+	if (chdir(dossier) != 0)
+        return (printf("minishell: cd: %s: %s\n", dossier, strerror(errno)), 1);
+    if (get_env_value(*env, "OLDPWD"))
+        set_env_value(*env, "OLDPWD", cwd);
+    else
+        add_back(env, new_env_node("OLDPWD", cwd));
+    if (!getcwd(cwd, sizeof(cwd)))
+        return (printf("minishell: cd: error getting new directory\n"), 1);
+    if (get_env_value(*env, "PWD"))
+        set_env_value(*env, "PWD", cwd);
+    else
+        add_back(env, new_env_node("PWD", cwd));
+    return (0);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// PWD
+////////////////////////////////////////////////////////////////////////////////
+int builtin_pwd(char **argv)
+{
+    char current_doss[1024];
+
+    if ((argv[1] != NULL && ft_strcmp(argv[1], "--") == 0) &&
+        getcwd(current_doss, sizeof(current_doss)))
+        return (printf("%s\n", current_doss), 0);
+    if (argv[1] != NULL && argv[1][0] == '-')
+        return (printf("minishell: %s: %c%c: invalid option\n", argv[1],
+            argv[2][0], argv[2][1]), 2);
+    if (getcwd(current_doss, sizeof(current_doss)))
+        return (printf("%s\n", current_doss), 0);
+    else
+        return (0);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// EXECUTION D'UN BUILTIN
+////////////////////////////////////////////////////////////////////////////////
+int	is_builtin(char *cmd)
+{
+	if (!cmd)
+		return (0);
+	if (ft_strcmp(cmd, "echo") == 0)
+		return (1);
+	if (ft_strcmp(cmd, "cd") == 0)
+		return (1);
+	if (ft_strcmp(cmd, "pwd") == 0)
+		return (1);
+	if (ft_strcmp(cmd, "export") == 0)
+		return (1);
+	if (ft_strcmp(cmd, "unset") == 0)
+		return (1);
+	if (ft_strcmp(cmd, "env") == 0)
+		return (1);
+	if (ft_strcmp(cmd, "exit") == 0)
+		return (1);
+	return (0);
+}
+
+int execute_builtin(t_command *cmd, t_env *env)
+{
+	if (ft_strcmp(cmd->argv[0], "echo") == 0)
+		return (builtin_echo(cmd->argv));
+	if (ft_strcmp(cmd->argv[0], "cd") == 0)
+		return (builtin_cd(cmd->argv, &env));
+	if (ft_strcmp(cmd->argv[0], "pwd") == 0)
+		return (builtin_pwd(cmd->argv));
+	if (ft_strcmp(cmd->argv[0], "export") == 0)
+		return (builtin_export(cmd->argv, &env));
+	if (ft_strcmp(cmd->argv[0], "unset") == 0)
+		return (builtin_unset(cmd->argv, &env));
+	if (ft_strcmp(cmd->argv[0], "env") == 0)
+		return (builtin_env(env));
+	if (ft_strcmp(cmd->argv[0], "exit") == 0)
+		return (builtin_exit(cmd->argv));
+	return (1);
+}
+
+int exec_one_builtin_safety (t_command *cmd,
+    t_env *env, t_redir_error *err_redir)
+{
+    int saved_stdout;
+    int saved_stdin;
+    int ret;
+
+    if (cmd->redirs)
+    {
+        saved_stdout = dup(STDOUT_FILENO);
+        saved_stdin  = dup(STDIN_FILENO);
+        if (redirections(cmd->redirs, &err_redir))
+        {
+            print_redir_error(&err_redir, cmd);
+            return (1);
+        }
+        ret = exec_builtin(cmd, env);
+        dup2(saved_stdout, STDOUT_FILENO);
+        dup2(saved_stdin, STDIN_FILENO);
+        close(saved_stdout);
+        close(saved_stdin);
+        return (ret);
+    }
+    else
+        return (exec_builtin(cmd, env));
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// PROGRAMME PRINCIPAL
+////////////////////////////////////////////////////////////////////////////////
+
+int wait_all_children_return_last(void)
+{
+    int status;
+    int last_exit = 0;
+    
+    while (wait(&status) > 0)
+    {
+        if (WIFEXITED(status))
+            last_exit = WEXITSTATUS(status);
+    }
+    return last_exit;
+}
+
+int exec_one_cmd(t_command *cmd, t_env *env)
+{
+	pid_t pid;
+	int status;
+    int ret;
+    t_redir_error err_redir;
+    t_exec_error err_exec;
+
+    init_err_redir(&err_redir);
+    init_err_exec(&err_exec);
+	if (is_builtin(cmd->argv[0]))
+		return (exec_one_builtin_safety(cmd, env, &err_redir));
+	pid = fork();
+	if (pid < 0)
+	{
+		perror("fork");
+		return (1);
+	}
+	if (pid == 0)
+	{
+		if (cmd->redirs && redirections(cmd->redirs, &err_redir))
+        {
+            print_redir_error(&err_redir, cmd);
+            exit(1);
+        }
+		ret = exec(cmd, env, 0, &err_exec);
+        if (ret != 0)
+        {
+            print_exec_error(&err_exec, cmd);
+            exit (ret);
+        }
+	}
+	waitpid(pid, &status, 0);
+	return (WEXITSTATUS(status));
+}
+
+int exec_multi_commands(t_command *cmd, t_env *env)
+{
+	int pipefd[2];
+	int prev_fd = -1;
+	pid_t pid;
+    t_redir_error   err_redir;
+    t_exec_error    err_exec;
+    t_command *first_cmd;
+    int index;
+    int ret;
+
+    index = 0;
+    ret = 0;
+    init_err_redir(&err_redir);
+    init_err_exec(&err_exec);
+    first_cmd = cmd;
+	while (cmd)
+	{
+		if (cmd->next && pipe(pipefd) < 0)
+        {
+            perror("pipe");
+            return (1);
+        }
+		pid = fork ();
+		if (pid < 0)
+		{
+			perror("fork");
+			return (1);
+		}
+		if (pid == 0)
+		{
+			if (prev_fd != -1)
+            {
+                if (dup2(prev_fd, STDIN_FILENO) < 0)
+                {
+                    err_exec.type = EXEC_ERR_SYS;
+                    err_exec.sys.cmd_index = index;
+                    err_exec.sys.syscall = SYSCALL_DUP2; // à voir si ca sert ?
+                    err_exec.sys.err_no = errno;
+                    print_exec_error(&err_exec, first_cmd);
+                    exit(errno_to_bash_code(errno));
+                }
+
+            }
+			if (cmd->next)
+            {
+                if (dup2(pipefd[1], STDOUT_FILENO) < 0)
+                {
+                    err_exec.type = EXEC_ERR_SYS;
+                    err_exec.sys.cmd_index = index;
+                    err_exec.sys.syscall = SYSCALL_DUP2; // à voir si ca sert ?
+                    err_exec.sys.err_no = errno;
+                    print_exec_error(&err_exec, first_cmd);
+                    exit(errno_to_bash_code(errno));
+                }
+                close(pipefd[0]);
+                close(pipefd[1]);
+            }
+            if (prev_fd != -1)
+                close(prev_fd);
+			if (cmd->redirs && redirections (cmd->redirs, &err_redir))
+            {
+                print_redir_error(&err_redir, cmd);
+                exit(1);
+            }
+			if (is_builtin(cmd->argv[0]))
+				exit (execute_builtin(cmd, env));
+			ret = exec(cmd, env, index, &err_exec);
+            if (ret != 0)
+                print_exec_error(&err_exec, first_cmd);
+            exit(ret);
+        }
+		if (prev_fd != -1)
+			close(prev_fd);
+		if (cmd->next)
+        {
+            prev_fd = pipefd[0];
+            close(pipefd[1]);
+        }
+		cmd = cmd->next;
+        index++;
+	}
+	return (wait_all_children_return_last());
+}
+
+int program_principal(t_command *cmd, t_env *env)
+{
+	if (!cmd)
+		return (0);
+	if (!cmd->next)
+		return (exec_one_cmd(cmd, env));
+	return (exec_multi_commands(cmd, env));
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// LE MAIN
+////////////////////////////////////////////////////////////////////////////////
+int	main(int ac, char **av, char **envp)
+{
+	char	*line;
+	int		status;
+    t_env   *env;
+
+    env = NULL;
+    line = NULL;
+    av = NULL;
+    if (ac != 1)
+        return (1); 
+    if (!envp)
+        default_envp(envp);
+    env = convert_tab_to_list(envp);
+    if (!env)
+        return (1);
+	status = 0; /* inutilise ici */
+	while (1)
+	{
+		line = readline("minishell> ");
+		if (line == NULL) /* Ctrl-D */
+			return (status);
+		if (ft_strcmp(line, "exit") == 0)
+			return (free(line), status);
+		if (line[0] != '\0')
+			add_history(line);
+		free(line);
+	}
+    free_tab(env);
+}
+
+/* cc src/read.c -lreadline -o minishell */
