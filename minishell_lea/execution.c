@@ -686,7 +686,8 @@ static int	try_candidate(char *dir, t_path_state *st,
 	return (0);
 }
 
-static int	exec_from_path(char **const argv, t_env *env, int cmd_index, t_exec_error *err)
+static int	exec_from_path(char **const argv, t_env *env, int cmd_index,
+    t_exec_error *err)
 {
 	char			**paths;
     char            **envp;
@@ -872,6 +873,172 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// LES BUILTINS
+////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+// ECHO
+////////////////////////////////////////////////////////////////////////////////
+int option_n(char *option)
+{
+    int i;
+
+    if (option[0] != '-')
+        return (0);
+    i = 1;
+    if (option[i] == '\0')
+        return (0);
+    while (option[i] == 'n') 
+        i++;
+    if (option[i] == '\0')
+        return (1);
+    return (0);
+}
+
+int builtin_echo(char **argv)
+{
+	int i;
+    int newline;
+
+	i = 1;
+    newline = 1;
+    while (argv[i] && option_n(argv[i]))
+    {
+        newline = 0;
+        i++;
+    }
+    while(argv[i])
+	{
+		printf("%s", argv[i]);
+		if (argv[i + 1])
+			printf(" ");
+		i++;
+	}
+    if (newline)
+	    printf("\n");
+	return (0);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// CD
+////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+// ATTENTION peut prendre seulement le chemin relatif ou absolu
+// cd ne marche pas pour l'instant, il se lance 
+// dans un process enfant, il faudra le tester dans le minishell voir aussi cd - cd .. etc
+/////////////////////////////////////////////////////////////////////////////////
+t_env *new_env_node(char *name, char *value)
+{
+    t_env *new_node;
+
+    new_node = malloc(sizeof(t_env));
+    if (!new_node)
+        return (NULL);
+    new_node->name = ft_strdup(name);
+    if (!new_node->name)
+        return (free(new_node), NULL);
+    if (value)
+    {
+        new_node->value = ft_strdup(value);
+        if (!new_node->value)
+        {
+            free(new_node->name);
+            free(new_node);
+            return (NULL);
+        }
+    }
+    else 
+        new_node->value = NULL;
+    new_node->next = NULL;
+    return (new_node);
+}
+
+void set_env_value(t_env *env, char *str, char *path)
+{
+    while (env)
+    {
+        if (ft_strcmp(env->name, str) == 0)
+        {
+            free(env->value);
+            env->value = ft_strdup(path);
+            return ;
+        }
+        env = env->next;
+    }
+    return ;
+}
+
+char *get_env_value(t_env *env, char *str)
+{
+    while (env)
+    {
+        if (ft_strcmp(env->name, str) == 0)
+            return (env->value);
+        env = env->next;
+    }
+    return (NULL);
+}
+
+int builtin_cd(char **argv, t_env **env)
+{
+    char cwd[1024];
+	char *dossier;
+
+    dossier = NULL;
+    if (argv[2])
+        return (printf("minishell: cd: too many arguments\n"), 1);
+    if (!getcwd(cwd, sizeof(cwd)))
+        return (printf("minishell: cd: error getting current directory\n"), 1);
+    if (!argv[1])
+    {
+        dossier = get_env_value(*env, "HOME");
+        if (!dossier)
+            return (printf("minishell: cd: HOME not set\n"), 1);
+    }
+    else if (ft_strcmp(argv[1], "-") == 0)
+    {
+        dossier = get_env_value(*env, "OLDPWD");
+        if (!dossier)
+            return (printf("minishell: cd: OLDPWD not set\n"), 1);
+        printf("%s\n", dossier);
+    }
+    else
+	    dossier = argv[1];
+	if (chdir(dossier) != 0)
+        return (printf("minishell: cd: %s: %s\n", dossier, strerror(errno)), 1);
+    if (get_env_value(*env, "OLDPWD"))
+        set_env_value(*env, "OLDPWD", cwd);
+    else
+        add_back(env, new_env_node("OLDPWD", cwd));
+    if (!getcwd(cwd, sizeof(cwd)))
+        return (printf("minishell: cd: error getting new directory\n"), 1);
+    if (get_env_value(*env, "PWD"))
+        set_env_value(*env, "PWD", cwd);
+    else
+        add_back(env, new_env_node("PWD", cwd));
+    return (0);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// PWD
+////////////////////////////////////////////////////////////////////////////////
+int builtin_pwd(char **argv)
+{
+    char current_doss[1024];
+
+    if ((argv[1] != NULL && ft_strcmp(argv[1], "--") == 0) &&
+        getcwd(current_doss, sizeof(current_doss)))
+        return (printf("%s\n", current_doss), 0);
+    if (argv[1] != NULL && argv[1][0] == '-')
+        return (printf("minishell: %s: %c%c: invalid option\n", argv[1],
+            argv[2][0], argv[2][1]), 2);
+    if (getcwd(current_doss, sizeof(current_doss)))
+        return (printf("%s\n", current_doss), 0);
+    else
+        return (0);
+}
+
+////////////////////////////////////////////////////////////////////////////////
 // EXECUTION D'UN BUILTIN
 ////////////////////////////////////////////////////////////////////////////////
 int	is_builtin(char *cmd)
@@ -900,13 +1067,13 @@ int execute_builtin(t_command *cmd, t_env *env)
 	if (ft_strcmp(cmd->argv[0], "echo") == 0)
 		return (builtin_echo(cmd->argv));
 	if (ft_strcmp(cmd->argv[0], "cd") == 0)
-		return (builtin_cd(cmd->argv));
+		return (builtin_cd(cmd->argv, &env));
 	if (ft_strcmp(cmd->argv[0], "pwd") == 0)
-		return (builtin_pwd());
+		return (builtin_pwd(cmd->argv));
 	if (ft_strcmp(cmd->argv[0], "export") == 0)
-		return (builtin_export(cmd->argv, env));
+		return (builtin_export(cmd->argv, &env));
 	if (ft_strcmp(cmd->argv[0], "unset") == 0)
-		return (builtin_unset(cmd->argv, env));
+		return (builtin_unset(cmd->argv, &env));
 	if (ft_strcmp(cmd->argv[0], "env") == 0)
 		return (builtin_env(env));
 	if (ft_strcmp(cmd->argv[0], "exit") == 0)
@@ -1000,7 +1167,8 @@ int exec_multi_commands(t_command *cmd, t_env *env)
 	int prev_fd = -1;
 	pid_t pid;
     t_redir_error   err_redir;
-    t_exec_error    err_exec; 
+    t_exec_error    err_exec;
+    t_command *first_cmd;
     int index;
     int ret;
 
@@ -1008,6 +1176,7 @@ int exec_multi_commands(t_command *cmd, t_env *env)
     ret = 0;
     init_err_redir(&err_redir);
     init_err_exec(&err_exec);
+    first_cmd = cmd;
 	while (cmd)
 	{
 		if (cmd->next && pipe(pipefd) < 0)
@@ -1031,7 +1200,7 @@ int exec_multi_commands(t_command *cmd, t_env *env)
                     err_exec.sys.cmd_index = index;
                     err_exec.sys.syscall = SYSCALL_DUP2; // à voir si ca sert ?
                     err_exec.sys.err_no = errno;
-                    print_exec_error(&err_exec, cmd);
+                    print_exec_error(&err_exec, first_cmd);
                     exit(errno_to_bash_code(errno));
                 }
 
@@ -1044,7 +1213,7 @@ int exec_multi_commands(t_command *cmd, t_env *env)
                     err_exec.sys.cmd_index = index;
                     err_exec.sys.syscall = SYSCALL_DUP2; // à voir si ca sert ?
                     err_exec.sys.err_no = errno;
-                    print_exec_error(&err_exec, cmd);
+                    print_exec_error(&err_exec, first_cmd);
                     exit(errno_to_bash_code(errno));
                 }
                 close(pipefd[0]);
@@ -1061,7 +1230,7 @@ int exec_multi_commands(t_command *cmd, t_env *env)
 				exit (execute_builtin(cmd, env));
 			ret = exec(cmd, env, index, &err_exec);
             if (ret != 0)
-                print_exec_error(&err_exec, cmd);
+                print_exec_error(&err_exec, first_cmd);
             exit(ret);
         }
 		if (prev_fd != -1)
