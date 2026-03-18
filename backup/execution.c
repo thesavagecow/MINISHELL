@@ -392,6 +392,47 @@ void print_exec_error(t_exec_error *err, t_command *cmd)
 ////////////////////////////////////////////////////////////////////////////////
 // TABLEAU ENVP EN LISTE CHAINEE ENV
 ////////////////////////////////////////////////////////////////////////////////
+char *extract_name(char *arg)
+{
+    int i;
+    char *name;
+
+    i = 0;
+    name = NULL;
+    if (!ft_strchr(arg, '='))
+    {
+        name = ft_strdup(arg);
+        if (!name)
+            return (NULL);
+        return (name);
+    }
+    while (arg[i] != '=')
+        i++;
+    name = malloc(sizeof(char) * (i + 1));
+    if (!name)
+        return (NULL);
+    i = 0; 
+    while (arg[i] != '=')
+    {
+        name[i] = arg[i];
+        i++;
+    }
+    name[i] = '\0';
+    return (name);
+}
+
+char *extract_value(char *arg)
+{
+    char *value;
+    while (*arg != '=')
+        arg++;
+    arg++;
+    value = ft_strdup(arg);
+    if (!value)
+        return (NULL);
+    return (value);
+}
+
 t_env *new_node(char *env_line)
 {
     t_env *node;
@@ -408,10 +449,7 @@ t_env *new_node(char *env_line)
         node->value = NULL;
     node->next = NULL;
     if (!node->name)
-    {
-        free(node);
-        return (NULL);
-    }
+        return (free(node), NULL);
     return (node);
 }
 
@@ -790,7 +828,7 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
     index = 0;
 	while (redirs)
 	{
-		file = redirs->target;
+		file = redirs->u_data.target;
 		if (redirs->type == OP_IN)
 		{
 			fd = open(file, O_RDONLY);
@@ -804,6 +842,7 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
             }
 			if (dup2(fd, STDIN_FILENO) < 0)
             {
+                close(fd);
                 err_redir->type = REDIR_ERR_IO;
                 err_redir->io.redir_index = index;
                 err_redir->io.syscall = SYSCALL_DUP2;
@@ -825,6 +864,7 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
             }
 			if (dup2(fd, STDOUT_FILENO) < 0)
             {
+                close(fd);
                 err_redir->type = REDIR_ERR_IO;
                 err_redir->io.redir_index = index;
                 err_redir->io.syscall = SYSCALL_DUP2;
@@ -846,6 +886,7 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
             }
 			if (dup2(fd, STDOUT_FILENO) < 0)
             {
+                close(fd);
                 err_redir->type = REDIR_ERR_IO;
                 err_redir->io.redir_index = index;
                 err_redir->io.syscall = SYSCALL_DUP2;
@@ -856,15 +897,16 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
 		}
 		else if (redirs->type == OP_HEREDOC)
 		{
-			if (dup2(redirs->fd, STDIN_FILENO) < 0)
+			if (dup2(redirs->u_data.fd, STDIN_FILENO) < 0)
             {
+                close(redirs->u_data.fd);
                 err_redir->type = REDIR_ERR_IO;
                 err_redir->io.redir_index = index;
                 err_redir->io.syscall = SYSCALL_DUP2;
                 err_redir->io.err_no = errno;
                 return (1);
             }
-			close(redirs->fd);
+			close(redirs->u_data.fd);
 		}
 		redirs = redirs->next;
         index++;
@@ -875,6 +917,322 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
 ////////////////////////////////////////////////////////////////////////////////
 // LES BUILTINS
 ////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+// EXPORT
+////////////////////////////////////////////////////////////////////////////////
+
+// pour 'export' = trie du tableau et print de chaque ligne du tableau
+char **sort_tab(char **tab)
+{
+    int i;
+    int j;
+    char *temp;
+
+    i = 0;
+    while (tab[i])
+    {
+        j = i + 1;
+        while (tab[j])
+        {
+            if (ft_strcmp(tab[i], tab[j]) > 0)
+            {
+                temp = tab[i];
+                tab[i] = tab[j];
+                tab[j] = temp;
+            }
+            j++;
+        }
+        i++;
+    }
+    return (tab);
+}
+
+void print_export(char **tab)
+{
+    int i;
+    int j;
+
+    i = 0;
+    while (tab[i])
+    {
+        printf("export ");
+        j = 0;
+        while (tab[i][j] && tab[i][j] != '=')
+        {
+            printf("%c", tab[i][j]);
+            j++;
+        }
+        if (tab[i][j] == '=')
+        {
+            printf("=\"");
+            j++;
+            while (tab[i][j])
+            {
+                printf("%c", tab[i][j]);
+                j++;
+            }
+            printf("\"");
+        }
+        printf("\n");
+        i++;
+    }
+}
+
+//vérification du bon format de NAME
+int is_letter(char a)
+{
+    if ((a >= 'A' && a <= 'Z') || (a >= 'a' && a <= 'z'))
+        return (1);
+    return (0);
+}
+
+int is_nb(char nb)
+{
+    if (nb >= '0' && nb <= '9')
+        return (1);
+    return (0);
+}
+
+int verif_name(char *arg)
+{
+    int i;
+
+    i = 0;
+    if (!arg || arg[0] == '\0')
+        return (0);
+    if (arg[0] != '_' && !is_letter(arg[0]))
+            return (0);
+    while (arg[i])
+    {
+        if (arg[i] != '_' && !is_letter(arg[i]) && !is_nb(arg[i]) )
+            return (0);
+        i++;
+    }
+    return (1);
+}
+
+int verif_name_in_env(t_env *env, char *name)
+{
+    while(env)
+    {
+        if (ft_strcmp(env->name, name) == 0)
+            return (1);
+        env = env->next;
+    }
+    return (0);
+}
+
+// modification de la liste 'env' (ajout d'une variable)
+void add_line(t_env *env, char *name, char *value, char *equal)
+{
+    t_env *new; 
+    t_env *tmp;
+
+    new = malloc(sizeof(t_env));
+    if (!new)
+        return ;
+    new->name = ft_strdup(name);
+    if (!new->name)
+        return (free(new));
+    if (value)
+    {
+        new->value = ft_strdup(value);
+        if (!new->value)
+            return (free(new->name), free(new));
+    }
+    else
+    {
+        if (equal)
+        {
+            new->value = ft_strdup("");
+            if(!new->value)
+            {
+                free(new->name);
+                free(new);
+                return ;
+            }
+        }
+        else 
+            new->value = NULL;
+    }
+    new->next = NULL;
+    tmp = env;
+    while (tmp->next)
+        tmp = tmp->next;
+    tmp->next = new;
+}
+
+void replace_value_env(t_env *env, char *name, char *value)
+{
+    while (env)
+    {
+        if (ft_strcmp(env->name, name) == 0)
+        {
+            free(env->value);
+            if (value)
+            {
+                env->value = ft_strdup(value);
+                if (!env->value)
+                    return ;
+            }
+            else
+                env->value = NULL;
+            return ;
+        }
+        env = env->next;
+    }
+}
+
+int add_export(char **argv, t_env *env)
+{
+    char *name; 
+    char *value; 
+    char *equal;
+    int i; 
+    int retour;
+
+    name = NULL;
+    value = NULL;
+    i = 1;
+    retour = 0;
+    while (argv[i])
+    {
+        equal = ft_strchr(argv[i], '=');
+        if (!equal) // CAS 1 (ex: export HELLO)
+        {
+            name = argv[i];
+            if (!verif_name(name))
+            {
+                printf("minishell: export: `%s': not a valid identifier\n", name);
+                retour = 1;
+                i++;
+                continue ;
+            }
+            if (!verif_name_in_env(env, name))
+                add_line(env, name, NULL, equal);
+        }
+        else // CAS 2 ET 3
+        {
+            name = extract_name(argv[i]);
+            if (!name)
+                return (1);
+            if (!verif_name(name))
+            {
+                printf("minishell: export: `%s': not a valid identifier\n", argv[i]);
+                free(name);
+                retour = 1;
+                i++;
+                continue ;
+            }
+            value = extract_value(argv[i]);
+            if (!value)
+                return (free(name), 1);
+            if (*value == '\0') 
+            {
+                if (!verif_name_in_env(env, name))
+                    add_line(env, name, "", equal);
+                else 
+                    replace_value_env(env, name, "");
+            }
+            else 
+            {
+                if (!verif_name_in_env(env, name))
+                    add_line(env, name, value, equal);
+                else 
+                    replace_value_env(env, name, value); 
+            }
+            free(name); 
+            free(value);
+        }
+        i++;
+    }
+    return (retour);
+}
+
+int builtin_export(char **argv, t_env **env)
+{
+    char **tab_env;
+    int retour;
+
+    tab_env = NULL;
+    if (!argv[1] || ft_strcmp(argv[1], "--") == 0) // 1 pour minishell
+    {
+        tab_env = convert_list_to_tab(*env);
+        if (!tab_env)
+            return (1);
+        return (sort_tab(tab_env), print_export(tab_env), free_tab(tab_env), 0);
+    }
+    retour = add_export(argv, *env);
+    return (retour);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// UNSET
+////////////////////////////////////////////////////////////////////////////////
+void remove_node(t_env **env, char *name)
+{
+    t_env *curr;
+    t_env *prev;
+
+    curr = *env;
+    prev = NULL;
+    while (curr)
+    {
+        if (ft_strcmp(curr->name, name) == 0)
+        {
+            if (prev)
+                prev->next = curr->next;
+            else 
+                *env = curr->next;
+            free(curr->name);
+            free(curr->value);
+            free(curr);
+            return;
+        }
+        prev = curr;
+        curr = curr->next;
+    }
+}
+
+int builtin_unset(char **argv, t_env **env)
+{
+    int retour;
+    int i;
+    char *name;
+    char *equal;
+
+    i = 1;
+    name = NULL;
+    equal = NULL;
+    retour = 0;
+    while (argv[i])
+    {
+        equal = ft_strchr(argv[i], '=');
+        if (equal)
+        {
+            name = extract_name(argv[i]);
+            if (!name)
+                return (1);
+        }
+        else
+            name = argv[i];
+        if (!verif_name(name))
+        {
+            printf("minishell: unset: `%s': not a valid identifier\n", argv[i]);
+            retour = 1;
+        }
+        else 
+        {
+            if (verif_name_in_env(*env, name))
+                remove_node(env, name);
+        }
+        if (equal)
+            free(name);
+        i++;
+    }
+    return (retour);
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // ECHO
@@ -953,21 +1311,6 @@ t_env *new_env_node(char *name, char *value)
     return (new_node);
 }
 
-void set_env_value(t_env *env, char *str, char *path)
-{
-    while (env)
-    {
-        if (ft_strcmp(env->name, str) == 0)
-        {
-            free(env->value);
-            env->value = ft_strdup(path);
-            return ;
-        }
-        env = env->next;
-    }
-    return ;
-}
-
 char *get_env_value(t_env *env, char *str)
 {
     while (env)
@@ -1007,13 +1350,13 @@ int builtin_cd(char **argv, t_env **env)
 	if (chdir(dossier) != 0)
         return (printf("minishell: cd: %s: %s\n", dossier, strerror(errno)), 1);
     if (get_env_value(*env, "OLDPWD"))
-        set_env_value(*env, "OLDPWD", cwd);
+        replace_value_env(*env, "OLDPWD", cwd);
     else
         add_back(env, new_env_node("OLDPWD", cwd));
     if (!getcwd(cwd, sizeof(cwd)))
         return (printf("minishell: cd: error getting new directory\n"), 1);
     if (get_env_value(*env, "PWD"))
-        set_env_value(*env, "PWD", cwd);
+        replace_value_env(*env, "PWD", cwd);
     else
         add_back(env, new_env_node("PWD", cwd));
     return (0);
@@ -1026,16 +1369,33 @@ int builtin_pwd(char **argv)
 {
     char current_doss[1024];
 
-    if ((argv[1] != NULL && ft_strcmp(argv[1], "--") == 0) &&
-        getcwd(current_doss, sizeof(current_doss)))
-        return (printf("%s\n", current_doss), 0);
-    if (argv[1] != NULL && argv[1][0] == '-')
-        return (printf("minishell: %s: %c%c: invalid option\n", argv[1],
-            argv[2][0], argv[2][1]), 2);
-    if (getcwd(current_doss, sizeof(current_doss)))
-        return (printf("%s\n", current_doss), 0);
-    else
-        return (0);
+    if (argv[1] != NULL && (argv[1][0] == '-' && ft_strcmp(argv[1], "--") != 0))
+    {
+        if (argv[1][1])
+            return (fprintf(stderr, "minishell: pwd: %c%c: invalid option\n", argv[1][0], 
+            argv[1][1]), 2);
+        else 
+            return (fprintf(stderr, "minishell: pwd: %c: invalid option\n", argv[1][0]), 2);
+    }
+    if (!getcwd(current_doss, sizeof(current_doss)))
+        return (perror("minishell: pwd"), 1);
+    return (printf("%s\n", current_doss), 0);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// ENV
+////////////////////////////////////////////////////////////////////////////////
+int builtin_env(char **argv, t_env *env)
+{
+    if (argv[1])
+        return (printf("minishell: env: too many arguments\n"), 1);
+    while (env)
+    {
+        if (env->name && env->value)
+            printf("%s=%s\n", env->name, env->value);
+        env = env->next;
+    }
+    return (0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1062,27 +1422,27 @@ int	is_builtin(char *cmd)
 	return (0);
 }
 
-int execute_builtin(t_command *cmd, t_env *env)
+int execute_builtin(t_command *cmd, t_env **env)
 {
 	if (ft_strcmp(cmd->argv[0], "echo") == 0)
 		return (builtin_echo(cmd->argv));
 	if (ft_strcmp(cmd->argv[0], "cd") == 0)
-		return (builtin_cd(cmd->argv, &env));
+		return (builtin_cd(cmd->argv, env));
 	if (ft_strcmp(cmd->argv[0], "pwd") == 0)
 		return (builtin_pwd(cmd->argv));
 	if (ft_strcmp(cmd->argv[0], "export") == 0)
-		return (builtin_export(cmd->argv, &env));
+		return (builtin_export(cmd->argv, env));
 	if (ft_strcmp(cmd->argv[0], "unset") == 0)
-		return (builtin_unset(cmd->argv, &env));
+		return (builtin_unset(cmd->argv, env));
 	if (ft_strcmp(cmd->argv[0], "env") == 0)
-		return (builtin_env(env));
+		return (builtin_env(cmd->argv, *env));
 	if (ft_strcmp(cmd->argv[0], "exit") == 0)
 		return (builtin_exit(cmd->argv));
 	return (1);
 }
 
 int exec_one_builtin_safety (t_command *cmd,
-    t_env *env, t_redir_error *err_redir)
+    t_env **env, t_redir_error *err_redir)
 {
     int saved_stdout;
     int saved_stdin;
@@ -1092,12 +1452,18 @@ int exec_one_builtin_safety (t_command *cmd,
     {
         saved_stdout = dup(STDOUT_FILENO);
         saved_stdin  = dup(STDIN_FILENO);
-        if (redirections(cmd->redirs, &err_redir))
+        if (saved_stdout < 0)
+            return (perror("minishell: dup"), 1);
+        if (saved_stdin < 0)
+            return (perror("minishell: dup"), close(saved_stdout), 1);
+        if (redirections(cmd->redirs, err_redir))
         {
-            print_redir_error(&err_redir, cmd);
+            print_redir_error(err_redir, cmd);
+            close(saved_stdout);
+            close(saved_stdin);
             return (1);
         }
-        ret = exec_builtin(cmd, env);
+        ret = execute_builtin(cmd, env);
         dup2(saved_stdout, STDOUT_FILENO);
         dup2(saved_stdin, STDIN_FILENO);
         close(saved_stdout);
@@ -1105,7 +1471,7 @@ int exec_one_builtin_safety (t_command *cmd,
         return (ret);
     }
     else
-        return (exec_builtin(cmd, env));
+        return (execute_builtin(cmd, env));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1125,7 +1491,7 @@ int wait_all_children_return_last(void)
     return last_exit;
 }
 
-int exec_one_cmd(t_command *cmd, t_env *env)
+int exec_one_cmd(t_command *cmd, t_env **env)
 {
 	pid_t pid;
 	int status;
@@ -1140,7 +1506,7 @@ int exec_one_cmd(t_command *cmd, t_env *env)
 	pid = fork();
 	if (pid < 0)
 	{
-		perror("fork");
+		perror("minishell: fork");
 		return (1);
 	}
 	if (pid == 0)
@@ -1150,7 +1516,7 @@ int exec_one_cmd(t_command *cmd, t_env *env)
             print_redir_error(&err_redir, cmd);
             exit(1);
         }
-		ret = exec(cmd, env, 0, &err_exec);
+		ret = exec(cmd, *env, 0, &err_exec);
         if (ret != 0)
         {
             print_exec_error(&err_exec, cmd);
@@ -1158,10 +1524,13 @@ int exec_one_cmd(t_command *cmd, t_env *env)
         }
 	}
 	waitpid(pid, &status, 0);
-	return (WEXITSTATUS(status));
+    if (WIFEXITED(status))
+	    return (WEXITSTATUS(status));
+    // gestion des signaux
+    return (1);
 }
 
-int exec_multi_commands(t_command *cmd, t_env *env)
+int exec_multi_commands(t_command *cmd, t_env **env)
 {
 	int pipefd[2];
 	int prev_fd = -1;
@@ -1181,12 +1550,17 @@ int exec_multi_commands(t_command *cmd, t_env *env)
 	{
 		if (cmd->next && pipe(pipefd) < 0)
         {
-            perror("pipe");
+            perror("minishell: pipe");
             return (1);
         }
 		pid = fork ();
 		if (pid < 0)
 		{
+            if (cmd->next)
+            {
+                close(pipefd[0]);
+                close(pipefd[1]);
+            }
 			perror("fork");
 			return (1);
 		}
@@ -1228,7 +1602,7 @@ int exec_multi_commands(t_command *cmd, t_env *env)
             }
 			if (is_builtin(cmd->argv[0]))
 				exit (execute_builtin(cmd, env));
-			ret = exec(cmd, env, index, &err_exec);
+			ret = exec(cmd, *env, index, &err_exec);
             if (ret != 0)
                 print_exec_error(&err_exec, first_cmd);
             exit(ret);
@@ -1246,7 +1620,7 @@ int exec_multi_commands(t_command *cmd, t_env *env)
 	return (wait_all_children_return_last());
 }
 
-int program_principal(t_command *cmd, t_env *env)
+int program_principal(t_command *cmd, t_env **env)
 {
 	if (!cmd)
 		return (0);

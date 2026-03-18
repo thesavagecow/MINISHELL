@@ -22,6 +22,7 @@
 #include <readline/readline.h>
 #include <readline/history.h>
 #include <string.h>
+#include <stdbool.h>
 
 typedef struct s_redir
 {
@@ -45,6 +46,7 @@ typedef struct s_env
 {
     char            *name;
     char            *value;
+    bool            exported;
     struct s_env    *next;
 } t_env;
 

@@ -2,7 +2,8 @@
     EXPORT
     - [] implémenter les var locales et var globales 
     - [] gérer le cas de SHLVL (qui incrémente + on lance le program)
-    - [] implémenter exit 
+    - [] implémenter exit
+    - [] gérer le $?
     - [] implémenter la gestion des signaux 
 
 
