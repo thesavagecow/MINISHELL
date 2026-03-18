@@ -828,7 +828,7 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
     index = 0;
 	while (redirs)
 	{
-		file = redirs->target;
+		file = redirs->u_data.target;
 		if (redirs->type == OP_IN)
 		{
 			fd = open(file, O_RDONLY);
@@ -842,6 +842,7 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
             }
 			if (dup2(fd, STDIN_FILENO) < 0)
             {
+                close(fd);
                 err_redir->type = REDIR_ERR_IO;
                 err_redir->io.redir_index = index;
                 err_redir->io.syscall = SYSCALL_DUP2;
@@ -863,6 +864,7 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
             }
 			if (dup2(fd, STDOUT_FILENO) < 0)
             {
+                close(fd);
                 err_redir->type = REDIR_ERR_IO;
                 err_redir->io.redir_index = index;
                 err_redir->io.syscall = SYSCALL_DUP2;
@@ -884,6 +886,7 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
             }
 			if (dup2(fd, STDOUT_FILENO) < 0)
             {
+                close(fd);
                 err_redir->type = REDIR_ERR_IO;
                 err_redir->io.redir_index = index;
                 err_redir->io.syscall = SYSCALL_DUP2;
@@ -894,15 +897,16 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
 		}
 		else if (redirs->type == OP_HEREDOC)
 		{
-			if (dup2(redirs->fd, STDIN_FILENO) < 0)
+			if (dup2(redirs->u_data.fd, STDIN_FILENO) < 0)
             {
+                close(redirs->u_data.fd);
                 err_redir->type = REDIR_ERR_IO;
                 err_redir->io.redir_index = index;
                 err_redir->io.syscall = SYSCALL_DUP2;
                 err_redir->io.err_no = errno;
                 return (1);
             }
-			close(redirs->fd);
+			close(redirs->u_data.fd);
 		}
 		redirs = redirs->next;
         index++;
@@ -1122,6 +1126,8 @@ int add_export(char **argv, t_env *env)
                 continue ;
             }
             value = extract_value(argv[i]);
+            if (!value)
+                return (free(name), 1);
             if (*value == '\0') 
             {
                 if (!verif_name_in_env(env, name))
@@ -1363,16 +1369,17 @@ int builtin_pwd(char **argv)
 {
     char current_doss[1024];
 
-    if ((argv[1] != NULL && ft_strcmp(argv[1], "--") == 0) &&
-        getcwd(current_doss, sizeof(current_doss)))
-        return (printf("%s\n", current_doss), 0);
-    if (argv[1] != NULL && argv[1][0] == '-')
-        return (printf("minishell: %s: %c%c: invalid option\n", argv[0],
-            argv[1][0], argv[1][1]), 2);
-    if (getcwd(current_doss, sizeof(current_doss)))
-        return (printf("%s\n", current_doss), 0);
-    else
-        return (0);
+    if (argv[1] != NULL && (argv[1][0] == '-' && ft_strcmp(argv[1], "--") != 0))
+    {
+        if (argv[1][1])
+            return (fprintf(stderr, "minishell: pwd: %c%c: invalid option\n", argv[1][0], 
+            argv[1][1]), 2);
+        else 
+            return (fprintf(stderr, "minishell: pwd: %c: invalid option\n", argv[1][0]), 2);
+    }
+    if (!getcwd(current_doss, sizeof(current_doss)))
+        return (perror("minishell: pwd"), 1);
+    return (printf("%s\n", current_doss), 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1415,27 +1422,27 @@ int	is_builtin(char *cmd)
 	return (0);
 }
 
-int execute_builtin(t_command *cmd, t_env *env)
+int execute_builtin(t_command *cmd, t_env **env)
 {
 	if (ft_strcmp(cmd->argv[0], "echo") == 0)
 		return (builtin_echo(cmd->argv));
 	if (ft_strcmp(cmd->argv[0], "cd") == 0)
-		return (builtin_cd(cmd->argv, &env));
+		return (builtin_cd(cmd->argv, env));
 	if (ft_strcmp(cmd->argv[0], "pwd") == 0)
 		return (builtin_pwd(cmd->argv));
 	if (ft_strcmp(cmd->argv[0], "export") == 0)
-		return (builtin_export(cmd->argv, &env));
+		return (builtin_export(cmd->argv, env));
 	if (ft_strcmp(cmd->argv[0], "unset") == 0)
-		return (builtin_unset(cmd->argv, &env));
+		return (builtin_unset(cmd->argv, env));
 	if (ft_strcmp(cmd->argv[0], "env") == 0)
-		return (builtin_env(cmd->argv, env));
+		return (builtin_env(cmd->argv, *env));
 	if (ft_strcmp(cmd->argv[0], "exit") == 0)
 		return (builtin_exit(cmd->argv));
 	return (1);
 }
 
 int exec_one_builtin_safety (t_command *cmd,
-    t_env *env, t_redir_error *err_redir)
+    t_env **env, t_redir_error *err_redir)
 {
     int saved_stdout;
     int saved_stdin;
@@ -1445,12 +1452,18 @@ int exec_one_builtin_safety (t_command *cmd,
     {
         saved_stdout = dup(STDOUT_FILENO);
         saved_stdin  = dup(STDIN_FILENO);
-        if (redirections(cmd->redirs, &err_redir))
+        if (saved_stdout < 0)
+            return (perror("minishell: dup"), 1);
+        if (saved_stdin < 0)
+            return (perror("minishell: dup"), close(saved_stdout), 1);
+        if (redirections(cmd->redirs, err_redir))
         {
-            print_redir_error(&err_redir, cmd);
+            print_redir_error(err_redir, cmd);
+            close(saved_stdout);
+            close(saved_stdin);
             return (1);
         }
-        ret = exec_builtin(cmd, env);
+        ret = execute_builtin(cmd, env);
         dup2(saved_stdout, STDOUT_FILENO);
         dup2(saved_stdin, STDIN_FILENO);
         close(saved_stdout);
@@ -1458,7 +1471,7 @@ int exec_one_builtin_safety (t_command *cmd,
         return (ret);
     }
     else
-        return (exec_builtin(cmd, env));
+        return (execute_builtin(cmd, env));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1478,7 +1491,7 @@ int wait_all_children_return_last(void)
     return last_exit;
 }
 
-int exec_one_cmd(t_command *cmd, t_env *env)
+int exec_one_cmd(t_command *cmd, t_env **env)
 {
 	pid_t pid;
 	int status;
@@ -1493,7 +1506,7 @@ int exec_one_cmd(t_command *cmd, t_env *env)
 	pid = fork();
 	if (pid < 0)
 	{
-		perror("fork");
+		perror("minishell: fork");
 		return (1);
 	}
 	if (pid == 0)
@@ -1503,7 +1516,7 @@ int exec_one_cmd(t_command *cmd, t_env *env)
             print_redir_error(&err_redir, cmd);
             exit(1);
         }
-		ret = exec(cmd, env, 0, &err_exec);
+		ret = exec(cmd, *env, 0, &err_exec);
         if (ret != 0)
         {
             print_exec_error(&err_exec, cmd);
@@ -1511,10 +1524,13 @@ int exec_one_cmd(t_command *cmd, t_env *env)
         }
 	}
 	waitpid(pid, &status, 0);
-	return (WEXITSTATUS(status));
+    if (WIFEXITED(status))
+	    return (WEXITSTATUS(status));
+    // gestion des signaux
+    return (1);
 }
 
-int exec_multi_commands(t_command *cmd, t_env *env)
+int exec_multi_commands(t_command *cmd, t_env **env)
 {
 	int pipefd[2];
 	int prev_fd = -1;
@@ -1534,12 +1550,17 @@ int exec_multi_commands(t_command *cmd, t_env *env)
 	{
 		if (cmd->next && pipe(pipefd) < 0)
         {
-            perror("pipe");
+            perror("minishell: pipe");
             return (1);
         }
 		pid = fork ();
 		if (pid < 0)
 		{
+            if (cmd->next)
+            {
+                close(pipefd[0]);
+                close(pipefd[1]);
+            }
 			perror("fork");
 			return (1);
 		}
@@ -1581,7 +1602,7 @@ int exec_multi_commands(t_command *cmd, t_env *env)
             }
 			if (is_builtin(cmd->argv[0]))
 				exit (execute_builtin(cmd, env));
-			ret = exec(cmd, env, index, &err_exec);
+			ret = exec(cmd, *env, index, &err_exec);
             if (ret != 0)
                 print_exec_error(&err_exec, first_cmd);
             exit(ret);
@@ -1599,7 +1620,7 @@ int exec_multi_commands(t_command *cmd, t_env *env)
 	return (wait_all_children_return_last());
 }
 
-int program_principal(t_command *cmd, t_env *env)
+int program_principal(t_command *cmd, t_env **env)
 {
 	if (!cmd)
 		return (0);

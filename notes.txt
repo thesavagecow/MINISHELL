@@ -1,6 +1,9 @@
     TODO
     EXPORT
-    - [] gérer les retours erreurs   
+    - [] implémenter les var locales et var globales 
+    - [] gérer le cas de SHLVL (qui incrémente + on lance le program)
+    - [] implémenter exit 
+    - [] implémenter la gestion des signaux 
 
 
 
@@ -9,6 +12,10 @@
 
 
 
+
+
+
+EXEMPLES : 
 
 ➜  ~ env -i bash --posix
 bash-5.2$ env
@@ -30,23 +37,6 @@ PWD=/home/thesavagecow
 _=/usr/bin/env
 SHLVL=2 >>>>>>>> ATTENTION dans minishell quand tu relances ./minshell ca doit incrémenter
 bash-5.2$
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 CHANGEMENT :
