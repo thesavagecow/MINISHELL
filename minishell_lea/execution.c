@@ -117,7 +117,7 @@ typedef struct s_shell
 {
 
     t_env **env;
-    int last_exit_status;
+    int last_exit_code;
 } t_shell ;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -459,6 +459,7 @@ t_env *new_node(char *env_line)
         node->value = extract_value(env_line);
     else
         node->value = NULL;
+    node->exported = true;
     node->next = NULL;
     if (!node->name)
         return (free(node), NULL);
@@ -1068,6 +1069,7 @@ void add_line(t_env *env, char *name, char *value, char *equal)
         else 
             new->value = NULL;
     }
+    new->exported = true;
     new->next = NULL;
     tmp = env;
     while (tmp->next)
@@ -1319,6 +1321,7 @@ t_env *new_env_node(char *name, char *value)
     }
     else 
         new_node->value = NULL;
+    new_node->exported = true;
     new_node->next = NULL;
     return (new_node);
 }
@@ -1457,7 +1460,7 @@ int ft_atoi(const char *str)
     return (res * sign);
 }
 
-int builtin_exit(char **argv, t_shell *shell) // dans t_shell il y'a le dernier status 
+int builtin_exit(char **argv, t_shell *shell)
 {
     int nb;
 
@@ -1508,27 +1511,27 @@ int	is_builtin(char *cmd)
 	return (0);
 }
 
-int execute_builtin(t_command *cmd, t_env **env)
+int execute_builtin(t_command *cmd, t_shell *shell)
 {
 	if (ft_strcmp(cmd->argv[0], "echo") == 0)
 		return (builtin_echo(cmd->argv));
 	if (ft_strcmp(cmd->argv[0], "cd") == 0)
-		return (builtin_cd(cmd->argv, env));
+		return (builtin_cd(cmd->argv, shell->env));
 	if (ft_strcmp(cmd->argv[0], "pwd") == 0)
 		return (builtin_pwd(cmd->argv));
 	if (ft_strcmp(cmd->argv[0], "export") == 0)
-		return (builtin_export(cmd->argv, env));
+		return (builtin_export(cmd->argv, shell->env));
 	if (ft_strcmp(cmd->argv[0], "unset") == 0)
-		return (builtin_unset(cmd->argv, env));
+		return (builtin_unset(cmd->argv, shell->env));
 	if (ft_strcmp(cmd->argv[0], "env") == 0)
-		return (builtin_env(cmd->argv, *env));
+		return (builtin_env(cmd->argv, *(shell->env)));
 	if (ft_strcmp(cmd->argv[0], "exit") == 0)
-		return (builtin_exit(cmd->argv));
+		return (builtin_exit(cmd->argv, shell));
 	return (1);
 }
 
-int exec_one_builtin_safety (t_command *cmd,
-    t_env **env, t_redir_error *err_redir)
+int exec_one_builtin_safety (t_command *cmd, t_shell *shell,
+    t_redir_error *err_redir)
 {
     int saved_stdout;
     int saved_stdin;
@@ -1549,7 +1552,7 @@ int exec_one_builtin_safety (t_command *cmd,
             close(saved_stdin);
             return (1);
         }
-        ret = execute_builtin(cmd, env);
+        ret = execute_builtin(cmd, shell);
         dup2(saved_stdout, STDOUT_FILENO);
         dup2(saved_stdin, STDIN_FILENO);
         close(saved_stdout);
@@ -1557,7 +1560,7 @@ int exec_one_builtin_safety (t_command *cmd,
         return (ret);
     }
     else
-        return (execute_builtin(cmd, env));
+        return (execute_builtin(cmd, shell));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1576,7 +1579,7 @@ int wait_all_children_return_last(void)
     return last_exit;
 }
 
-int exec_one_cmd(t_command *cmd, t_env **env)
+int exec_one_cmd(t_command *cmd, t_shell *shell)
 {
 	pid_t pid;
 	int status;
@@ -1587,7 +1590,7 @@ int exec_one_cmd(t_command *cmd, t_env **env)
     init_err_redir(&err_redir);
     init_err_exec(&err_exec);
 	if (is_builtin(cmd->argv[0]))
-		return (exec_one_builtin_safety(cmd, env, &err_redir));
+		return (exec_one_builtin_safety(cmd, shell, &err_redir));
 	pid = fork();
 	if (pid < 0)
 	{
@@ -1601,7 +1604,7 @@ int exec_one_cmd(t_command *cmd, t_env **env)
             print_redir_error(&err_redir, cmd);
             exit(1);
         }
-		ret = exec(cmd, *env, 0, &err_exec);
+		ret = exec(cmd, *(shell->env), 0, &err_exec);
         if (ret != 0)
         {
             print_exec_error(&err_exec, cmd);
@@ -1615,7 +1618,7 @@ int exec_one_cmd(t_command *cmd, t_env **env)
     return (1);
 }
 
-int exec_multi_commands(t_command *cmd, t_env **env)
+int exec_multi_commands(t_command *cmd, t_shell *shell)
 {
 	int pipefd[2];
 	int prev_fd = -1;
@@ -1686,8 +1689,8 @@ int exec_multi_commands(t_command *cmd, t_env **env)
                 exit(1);
             }
 			if (is_builtin(cmd->argv[0]))
-				exit (execute_builtin(cmd, env));
-			ret = exec(cmd, *env, index, &err_exec);
+				exit (execute_builtin(cmd, shell));
+			ret = exec(cmd, *(shell->env), index, &err_exec);
             if (ret != 0)
                 print_exec_error(&err_exec, first_cmd);
             exit(ret);
@@ -1705,13 +1708,15 @@ int exec_multi_commands(t_command *cmd, t_env **env)
 	return (wait_all_children_return_last());
 }
 
-int program_principal(t_command *cmd, t_env **env)
+int program_principal(t_command *cmd, t_shell *shell)
 {
 	if (!cmd)
 		return (0);
 	if (!cmd->next)
-		return (exec_one_cmd(cmd, env));
-	return (exec_multi_commands(cmd, env));
+        shell->last_exit_code = exec_one_cmd(cmd, shell);
+    else 
+        shell->last_exit_code = exec_multi_commands(cmd, shell);
+	return (shell->last_exit_code);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
