@@ -1,9 +1,10 @@
     TODO
     EXPORT
-    - [] implémenter les var locales et var globales 
-    - [] gérer le cas de SHLVL (qui incrémente + on lance le program)
     - [] implémenter exit
-    - [] gérer le $?
+    - [] ajouter une struct shell avec le dernier code retour et struct de env
+    - [] implémenter les var locales et var globales 
+    - [] vérifier le cas de SHLVL (qui incrémente + on lance le program)
+    - [] gérer le $? (ca du coup c'est dans l'expansion avec ma struct shell)
     - [] implémenter la gestion des signaux 
 
 
