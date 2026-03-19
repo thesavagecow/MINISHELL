@@ -515,8 +515,9 @@ char **convert_list_to_tab(t_env *env)
     i = 0;
     while(len)
     {
+        if (len->exported == true && len->value)
+            i++;
         len = len->next;
-        i++;
     }
     tab = malloc(sizeof(char *) * (i + 1));
     if (!tab)
@@ -524,24 +525,24 @@ char **convert_list_to_tab(t_env *env)
     i = 0;
     while (env)
     {
-        tab[i] = ft_strdup(env->name);
-        if (!tab[i])
-            return (free_tab(tab), NULL);
-        tmp = tab[i];
-        tab[i] = ft_strjoin(tmp, "=");
-        free(tmp);
-        if (!tab[i])
-            return (free_tab(tab), NULL);
-        if (env->value)
+        if (env->exported == true && env->value)
         {
+            tab[i] = ft_strdup(env->name);
+            if (!tab[i])
+                return (free_tab(tab), NULL);
+            tmp = tab[i];
+            tab[i] = ft_strjoin(tmp, "=");
+            free(tmp);
+            if (!tab[i])
+                return (free_tab(tab), NULL);
             tmp = tab[i];
             tab[i] = ft_strjoin(tmp, env->value);
             free(tmp);
             if (!tab[i])
                 return (free_tab(tab), NULL);
+            i++;
         }
         env = env->next;
-        i++;
     }
     tab[i] = NULL;
     return (tab);
@@ -934,6 +935,54 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
 ////////////////////////////////////////////////////////////////////////////////
 // EXPORT
 ////////////////////////////////////////////////////////////////////////////////
+// converti la list envp en tab mais avec les var sans valeur qui sont exportées. 
+char **convert_list_export(t_env *env)
+{
+    int i;
+    t_env *len;
+    char **tab;
+    char *tmp;
+
+    len = env;
+    i = 0;
+    tmp = NULL;
+    while(len)
+    {
+        if (len->exported == true)
+            i++;
+        len = len->next;
+    }
+    tab = malloc(sizeof(char *) * (i + 1));
+    if (!tab)
+        return (NULL);
+    i = 0;
+    while (env)
+    {
+        if (env->exported == true)
+        {
+            tab[i] = ft_strdup(env->name);
+            if (!tab[i])
+                return (free_tab(tab), NULL);
+            if (env->value)
+            {
+                tmp = tab[i];
+                tab[i] = ft_strjoin(tmp, "=");
+                free(tmp);
+                if (!tab[i])
+                    return (free_tab(tab), NULL);
+                tmp = tab[i];
+                tab[i] = ft_strjoin(tmp, env->value);
+                free(tmp);
+                if (!tab[i])
+                    return (free_tab(tab), NULL);
+            }
+            i++;
+        }
+        env = env->next;
+    }
+    tab[i] = NULL;
+    return (tab);
+}
 
 // pour 'export' = trie du tableau et print de chaque ligne du tableau
 char **sort_tab(char **tab)
@@ -1098,6 +1147,19 @@ void replace_value_env(t_env *env, char *name, char *value)
     }
 }
 
+void set_exported(t_env *env, char *name)
+{
+    while (env)
+    {
+        if (ft_strcmp(env->name, name) == 0)
+        {
+            env->exported = true;
+            return ;
+        }
+        env = env->next;
+    }
+}
+
 int add_export(char **argv, t_env *env)
 {
     char *name; 
@@ -1125,6 +1187,8 @@ int add_export(char **argv, t_env *env)
             }
             if (!verif_name_in_env(env, name))
                 add_line(env, name, NULL, equal);
+            else 
+                set_exported(env, name);
         }
         else // CAS 2 ET 3
         {
@@ -1142,19 +1206,25 @@ int add_export(char **argv, t_env *env)
             value = extract_value(argv[i]);
             if (!value)
                 return (free(name), 1);
-            if (*value == '\0') 
+            if (value[0] == '\0') 
             {
                 if (!verif_name_in_env(env, name))
                     add_line(env, name, "", equal);
-                else 
+                else
+                {
                     replace_value_env(env, name, "");
+                    set_exported(env, name);
+                }
             }
             else 
             {
                 if (!verif_name_in_env(env, name))
                     add_line(env, name, value, equal);
-                else 
-                    replace_value_env(env, name, value); 
+                else
+                {
+                    replace_value_env(env, name, value);
+                    set_exported(env, name);
+                }
             }
             free(name); 
             free(value);
@@ -1170,9 +1240,9 @@ int builtin_export(char **argv, t_env **env)
     int retour;
 
     tab_env = NULL;
-    if (!argv[1] || ft_strcmp(argv[1], "--") == 0) // 1 pour minishell
+    if (!argv[1] || ft_strcmp(argv[1], "--") == 0)
     {
-        tab_env = convert_list_to_tab(*env);
+        tab_env = convert_list_export(*env);
         if (!tab_env)
             return (1);
         return (sort_tab(tab_env), print_export(tab_env), free_tab(tab_env), 0);
@@ -1406,7 +1476,7 @@ int builtin_env(char **argv, t_env *env)
         return (printf("minishell: env: too many arguments\n"), 1);
     while (env)
     {
-        if (env->name && env->value)
+        if (env->exported == true && env->name && env->value)
             printf("%s=%s\n", env->name, env->value);
         env = env->next;
     }
@@ -1566,6 +1636,35 @@ int exec_one_builtin_safety (t_command *cmd, t_shell *shell,
 ////////////////////////////////////////////////////////////////////////////////
 // PROGRAMME PRINCIPAL
 ////////////////////////////////////////////////////////////////////////////////
+void add_var_local(t_env **env, char *str)
+{
+    t_env *new;
+    char *name;
+    char *value;
+
+    name = extract_name(str);
+    new = NULL;
+    if (!name)
+        return ;
+    value = extract_value(str);
+    if (!value)
+        return (free(name));
+    // est-ce qye je fais la verif de name ? ou c'est dans le parsing ? retour bash
+    // 'command not found'
+    if (verif_name_in_env(*env, name))
+        replace_value_env(*env, name, value);
+    else
+    {
+        new = new_env_node(name, value);
+        if (!new)
+            return (free(name), free(value));
+        new->exported = false;
+        add_back(env, new);
+    }
+    free(name);
+    free(value);
+}
+
 int wait_all_children_return_last(void)
 {
     int status;
@@ -1665,7 +1764,6 @@ int exec_multi_commands(t_command *cmd, t_shell *shell)
                     print_exec_error(&err_exec, first_cmd);
                     exit(errno_to_bash_code(errno));
                 }
-
             }
 			if (cmd->next)
             {
@@ -1712,6 +1810,12 @@ int program_principal(t_command *cmd, t_shell *shell)
 {
 	if (!cmd)
 		return (0);
+    if (cmd->argv && cmd->argv[0] &&
+        ft_strchr(cmd->argv[0], '=') && !cmd->argv[1])
+    {
+        add_var_local(shell->env, cmd->argv[0]);
+        return (shell->last_exit_code = 0);
+    }
 	if (!cmd->next)
         shell->last_exit_code = exec_one_cmd(cmd, shell);
     else 
