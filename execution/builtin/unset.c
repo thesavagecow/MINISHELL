@@ -61,7 +61,7 @@ int builtin_unset(char **argv, t_env **env)
             name = argv[i];
         if (!verif_name(name))
         {
-            printf("minishell: unset: `%s': not a valid identifier\n", argv[i]);
+            fprintf(stderr, "minishell: unset: `%s': not a valid identifier\n", argv[i]);
             retour = 1;
         }
         else 

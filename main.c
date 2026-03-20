@@ -26,6 +26,8 @@
 
 #define MAX_TOKENS 128
 
+volatile sig_atomic_t	g_signal = 0;
+
 static int	is_space(char c)
 {
 	return (c == ' ' || c == '\t');

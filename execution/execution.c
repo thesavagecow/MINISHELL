@@ -12,7 +12,7 @@
 
 #include "execution.h"
 
-void add_var_local(t_env **env, char *str)
+int add_var_local(t_env **env, char *str)
 {
     t_env *new;
     char *name;
@@ -21,24 +21,25 @@ void add_var_local(t_env **env, char *str)
     name = extract_name(str);
     new = NULL;
     if (!name)
-        return ;
+        return (1);
     value = extract_value(str);
     if (!value)
-        return (free(name));
-    // est-ce qye je fais la verif de name ? ou c'est dans le parsing ? retour bash
-    // 'command not found'
+        return (free(name), 1);
+    if (!verif_name(name))
+        return (fprintf(stderr, "minishell: %s: command not found\n", name), free(value), free(name), 127);
     if (verif_name_in_env(*env, name))
         replace_value_env(*env, name, value);
     else
     {
         new = new_env_node(name, value);
         if (!new)
-            return (free(name), free(value));
+            return (free(name), free(value), 1);
         new->exported = false;
         add_back(env, new);
     }
     free(name);
     free(value);
+    return (0);
 }
 
 int wait_all_children_return_last(void)
@@ -161,7 +162,7 @@ int exec_multi_commands(t_command *cmd, t_shell *shell)
             }
             if (prev_fd != -1)
                 close(prev_fd);
-			if (cmd->redirs && redirections (cmd->redirs, &err_redir))
+			if (cmd->redirs && redirections(cmd->redirs, &err_redir))
             {
                 print_redir_error(&err_redir, cmd);
                 exit(1);
@@ -193,8 +194,8 @@ int program_principal(t_command *cmd, t_shell *shell)
     if (cmd->argv && cmd->argv[0] &&
         ft_strchr(cmd->argv[0], '=') && !cmd->argv[1])
     {
-        add_var_local(shell->env, cmd->argv[0]);
-        return (shell->last_status = 0);
+        shell->last_status = add_var_local(shell->env, cmd->argv[0]);
+        return (shell->last_status);
     }
 	if (!cmd->next)
         shell->last_status = exec_one_cmd(cmd, shell);

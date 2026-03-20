@@ -15,7 +15,7 @@
 int builtin_env(char **argv, t_env *env)
 {
     if (argv[1])
-        return (printf("minishell: env: too many arguments\n"), 1);
+        return (fprintf(stderr, "minishell: env: too many arguments\n"), 1);
     while (env)
     {
         if (env->exported == true && env->name && env->value)

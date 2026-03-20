@@ -25,6 +25,8 @@
 # include <sys/wait.h>
 # include <stdbool.h>
 
+extern volatile sig_atomic_t	g_signal;
+
 typedef enum e_operator_type
 {
 	OP_PIPE,
@@ -179,6 +181,7 @@ void remove_node(t_env **env, char *name);
 int builtin_unset(char **argv, t_env **env);
 //verif_name_var
 int is_letter(char a);
+int is_nb(char nb);
 int verif_name(char *arg);
 int verif_name_in_env(t_env *env, char *name);
 
@@ -201,7 +204,7 @@ int errno_to_bash_code(int err);
 int	exec(t_command *cmd, t_env *env, int cmd_index, t_exec_error *err);
 
 // program 
-void add_var_local(t_env **env, char *str);
+int add_var_local(t_env **env, char *str);
 int wait_all_children_return_last(void);
 int exec_one_cmd(t_command *cmd, t_shell *shell);
 int exec_multi_commands(t_command *cmd, t_shell *shell);

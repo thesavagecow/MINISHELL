@@ -4,6 +4,7 @@ CC      = gcc
 CFLAGS  = -Wall -Wextra -Werror -g3
 
 SRCS    = main.c \
+          execution/signals.c \
           execution/clean.c \
           execution/convert_tab_list.c \
           execution/exec_builtin.c \

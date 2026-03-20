@@ -44,6 +44,8 @@ char *extract_name(char *arg)
 char *extract_value(char *arg)
 {
     char *value;
+    if (!ft_strchr(arg, '='))
+        return (NULL);
     while (*arg != '=')
         arg++;
     arg++;

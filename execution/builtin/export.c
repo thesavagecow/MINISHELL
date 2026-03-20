@@ -166,6 +166,8 @@ void add_line(t_env *env, char *name, char *value, char *equal)
     }
     new->exported = true;
     new->next = NULL;
+    if (!env)
+        return (free(new->name), free(new->value), free(new)) ;
     tmp = env;
     while (tmp->next)
         tmp = tmp->next;
@@ -213,7 +215,7 @@ int add_export(char **argv, t_env *env)
             name = argv[i];
             if (!verif_name(name))
             {
-                printf("minishell: export: `%s': not a valid identifier\n", name);
+                fprintf(stderr, "minishell: export: `%s': not a valid identifier\n", name);
                 retour = 1;
                 i++;
                 continue ;
@@ -230,7 +232,7 @@ int add_export(char **argv, t_env *env)
                 return (1);
             if (!verif_name(name))
             {
-                printf("minishell: export: `%s': not a valid identifier\n", argv[i]);
+                fprintf(stderr, "minishell: export: `%s': not a valid identifier\n", argv[i]);
                 free(name);
                 retour = 1;
                 i++;
