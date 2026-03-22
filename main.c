@@ -26,8 +26,6 @@
 
 #define MAX_TOKENS 128
 
-volatile sig_atomic_t	g_signal = 0;
-
 static int	is_space(char c)
 {
 	return (c == ' ' || c == '\t');
@@ -413,8 +411,10 @@ int	main(int ac, char **av, char **envp)
 		return (fprintf(stderr, "minishell: failed to load env\n"), 1);
 	shell.env = &env;
 	shell.last_status = 0;
+	signals_setup_mode_prompt();
 	while (1)
 	{
+		g_signal = 0;
     	line = readline("minishell$ ");
     	if (!line)
     	{

@@ -47,10 +47,12 @@ int wait_all_children_return_last(void)
     int status;
     int last_exit = 0;
     
-    while (wait(&status) > 0)
+    while (wait(&status) > 0 || errno == EINTR)
     {
         if (WIFEXITED(status))
             last_exit = WEXITSTATUS(status);
+        if (WIFSIGNALED(status))
+           last_exit = WTERMSIG(status) + 128;
     }
     return last_exit;
 }
@@ -69,14 +71,17 @@ int exec_one_cmd(t_command *cmd, t_shell *shell)
         return (1);
     if (is_builtin(cmd->argv[0]))
         return (exec_one_builtin_safety(cmd, shell, &err_redir));
+    signals_setup_mode_execution();
     pid = fork();
 	if (pid < 0)
 	{
 		perror("minishell: fork");
+        signals_setup_mode_prompt();
 		return (1);
 	}
 	if (pid == 0)
 	{
+        signals_setup_mode_child();
 		if (cmd->redirs && redirections(cmd->redirs, &err_redir))
         {
             print_redir_error(&err_redir, cmd);
@@ -90,10 +95,12 @@ int exec_one_cmd(t_command *cmd, t_shell *shell)
         }
 	}
 	waitpid(pid, &status, 0);
+    signals_setup_mode_prompt();
     if (WIFEXITED(status))
 	    return (WEXITSTATUS(status));
-    // gestion des signaux
-    return (1);
+    if (WIFSIGNALED(status))
+        return (WTERMSIG(status) + 128);
+    return (0);
 }
 
 int exec_multi_commands(t_command *cmd, t_shell *shell)
@@ -106,17 +113,20 @@ int exec_multi_commands(t_command *cmd, t_shell *shell)
     t_command *first_cmd;
     int index;
     int ret;
+    int last_status;
 
     index = 0;
     ret = 0;
     init_err_redir(&err_redir);
     init_err_exec(&err_exec);
     first_cmd = cmd;
+    signals_setup_mode_execution();
 	while (cmd)
 	{
 		if (cmd->next && pipe(pipefd) < 0)
         {
             perror("minishell: pipe");
+            signals_setup_mode_prompt();
             return (1);
         }
 		pid = fork ();
@@ -130,10 +140,12 @@ int exec_multi_commands(t_command *cmd, t_shell *shell)
             if (prev_fd != -1)
                 close(prev_fd);
 			perror("fork");
+            signals_setup_mode_prompt();
 			return (1);
 		}
 		if (pid == 0)
 		{
+            signals_setup_mode_child();
 			if (prev_fd != -1)
             {
                 if (dup2(prev_fd, STDIN_FILENO) < 0)
@@ -184,7 +196,9 @@ int exec_multi_commands(t_command *cmd, t_shell *shell)
 		cmd = cmd->next;
         index++;
 	}
-	return (wait_all_children_return_last());
+    last_status = wait_all_children_return_last();
+    signals_setup_mode_prompt();
+	return (last_status);
 }
 
 int program_principal(t_command *cmd, t_shell *shell)

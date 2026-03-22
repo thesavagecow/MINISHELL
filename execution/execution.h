@@ -129,6 +129,12 @@ typedef struct s_shell
     int last_status;
 } t_shell;
 
+
+// signaux
+void signals_setup_mode_prompt(void);
+void signals_setup_mode_execution();
+void signals_setup_mode_child();
+
 // init structure
 void init_err_exec(t_exec_error *err_exec);
 void init_err_redir(t_redir_error *err_redir);
