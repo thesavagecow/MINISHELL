@@ -142,6 +142,16 @@ typedef struct s_shell
 	int		last_status;
 }	t_shell;
 
+typedef struct s_pipeline_data
+{
+	t_command	*first_cmd;
+	t_shell		*shell;
+	int			pipefd[2];
+	int			prev_fd;
+	int			index;
+	int			ret;
+}	t_pipeline_data;
+
 
 // signaux
 void			signals_setup_mode_prompt(void);
@@ -151,6 +161,8 @@ void			signals_setup_mode_child(void);
 // init structure
 void			init_err_exec(t_exec_error *err_exec);
 void			init_err_redir(t_redir_error *err_redir);
+void			init_pipeline_data(t_pipeline_data *data, t_command *cmd,
+					t_shell *shell);
 
 // print error
 t_redir			*get_redir_index(t_command *cmd, int index);
@@ -204,7 +216,6 @@ int				is_nb(char nb);
 int				verif_name(char *arg);
 int				verif_name_in_env(t_env *env, char *name);
 
-
 // execution builtin
 int				is_builtin(char *cmd);
 int				execute_builtin(t_command *cmd, t_shell *shell);
@@ -224,10 +235,16 @@ void			struct_err_execve(t_exec *struct_exec, int err);
 int				exec(t_command *cmd, t_env *env, int cmd_index,
 					t_exec_error *err);
 
+// exec_pipeline
+int				loop_pipeline(t_command *cmd, t_pipeline_data *data,
+					t_redir_error *err_redir, t_exec_error *err_exec);
+
+// exec_pipeline_err
+void			err_dup2(t_exec_error *err_exec, t_pipeline_data *data,
+					int err);
+void			fork_err(t_command *cmd, t_pipeline_data *data);
+
 // program 
-int				add_var_local(t_env **env, char *str);
-int				exec_one_cmd(t_command *cmd, t_shell *shell);
-int				exec_multi_commands(t_command *cmd, t_shell *shell);
 int				program_principal(t_command *cmd, t_shell *shell);
 
 // clean

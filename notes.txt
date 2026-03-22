@@ -10,7 +10,7 @@
         - [x] convert_tab_list.c
         - [x] exec_builtin.c
         - [x] exec_cmd.c
-        - [] execution.c
+        - [x] execution.c
         - [x] execution.h
         - [x] find_path.c
         - [x] init_struct.c

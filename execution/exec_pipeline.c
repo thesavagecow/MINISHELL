@@ -1,0 +1,103 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   exec_pipeline.c                                    :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/03/22 22:10:28 by lporrett          #+#    #+#             */
+/*   Updated: 2026/03/22 22:22:03 by lporrett         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+#include "execution.h"
+
+static int	wait_all_children_return_last(pid_t last_pid)
+{
+	int	status;
+	int	last_exit;
+
+	last_exit = 0;
+	while (waitpid(last_pid, &status, 0) == -1 && errno == EINTR)
+	{
+	}
+	if (WIFEXITED(status))
+		last_exit = WEXITSTATUS(status);
+	if (WIFSIGNALED(status))
+		last_exit = WTERMSIG(status) + 128;
+	while (wait(NULL) > 0 || errno == EINTR)
+	{
+	}
+	return (last_exit);
+}
+
+static void	process_multi_childs(t_exec_error *err_exec,
+	t_redir_error *err_redir, t_command *cmd, t_pipeline_data *data)
+{
+	if (data->prev_fd != -1)
+	{
+		if (dup2(data->prev_fd, STDIN_FILENO) < 0)
+			err_dup2(err_exec, data, errno);
+	}
+	if (cmd->next)
+	{
+		if (dup2(data->pipefd[1], STDOUT_FILENO) < 0)
+			err_dup2(err_exec, data, errno);
+		close(data->pipefd[0]);
+		close(data->pipefd[1]);
+	}
+	if (data->prev_fd != -1)
+		close(data->prev_fd);
+	if (cmd->redirs && redirections(cmd->redirs, err_redir))
+	{
+		print_redir_error(err_redir, cmd);
+		exit(1);
+	}
+	if (is_builtin(cmd->argv[0]))
+		exit (execute_builtin(cmd, data->shell));
+	data->ret = exec(cmd, *(data->shell->env), data->index, err_exec);
+	if (data->ret != 0)
+		print_exec_error(err_exec, data->first_cmd);
+	exit(data->ret);
+}
+
+static void	update_pipes(t_command *cmd, t_pipeline_data *data)
+{
+	if (data->prev_fd != -1)
+		close(data->prev_fd);
+	if (cmd->next)
+	{
+		data->prev_fd = data->pipefd[0];
+		close(data->pipefd[1]);
+	}
+}
+
+int	loop_pipeline(t_command *cmd, t_pipeline_data *data,
+	t_redir_error *err_redir, t_exec_error *err_exec)
+{
+	int				last_status;
+	pid_t			pid;
+	pid_t			last_pid;
+
+	while (cmd)
+	{
+		if (cmd->next && pipe(data->pipefd) < 0)
+			return (perror("minishell: pipe"), signals_setup_mode_prompt(), 1);
+		pid = fork();
+		if (pid < 0)
+			return (fork_err(cmd, data), signals_setup_mode_prompt(), 1);
+		if (cmd->next == NULL)
+			last_pid = pid;
+		if (pid == 0)
+		{
+			signals_setup_mode_child();
+			process_multi_childs(err_exec, err_redir, cmd, data);
+			exit(1);
+		}
+		update_pipes(cmd, data);
+		cmd = cmd->next;
+		data->index++;
+	}
+	last_status = wait_all_children_return_last(last_pid);
+	return (last_status);
+}

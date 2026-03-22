@@ -30,3 +30,12 @@ void	init_err_redir(t_redir_error *err_redir)
 	err_redir->s_io.err_no = 0;
 	err_redir->err_no = 0;
 }
+
+void	init_pipeline_data(t_pipeline_data *data, t_command *cmd,
+		t_shell *shell)
+{
+	data->index = 0;
+	data->first_cmd = cmd;
+	data->prev_fd = -1;
+	data->shell = shell;
+}

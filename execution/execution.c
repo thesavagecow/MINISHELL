@@ -12,7 +12,7 @@
 
 #include "execution.h"
 
-int	add_var_local(t_env **env, char *str)
+static int	add_var_local(t_env **env, char *str)
 {
 	t_env	*new;
 	char	*name;
@@ -41,61 +41,45 @@ int	add_var_local(t_env **env, char *str)
 	return (free(name), free(value), 0);
 }
 
-static int	wait_all_children_return_last(pid_t last_pid)
+static void	process_one_child(t_command *cmd, t_redir_error *err_redir,
+	t_exec_error *err_exec, t_shell *shell)
 {
-	int	status;
-	int	last_exit;
+	int	ret;
 
-	last_exit = 0;
-	while (waitpid(last_pid, &status, 0) == -1 && errno == EINTR)
+	ret = 0;
+	if (cmd->redirs && redirections(cmd->redirs, err_redir))
 	{
+		print_redir_error(err_redir, cmd);
+		exit(1);
 	}
-	if (WIFEXITED(status))
-		last_exit = WEXITSTATUS(status);
-	if (WIFSIGNALED(status))
-		last_exit = WTERMSIG(status) + 128;
-	while (wait(NULL) > 0 || errno == EINTR)
+	ret = exec(cmd, *(shell->env), 0, err_exec);
+	if (ret != 0)
 	{
+		print_exec_error(err_exec, cmd);
+		exit (ret);
 	}
-	return (last_exit);
+	exit (ret);
 }
 
-int exec_one_cmd(t_command *cmd, t_shell *shell)
+static int	exec_one_cmd(t_command *cmd, t_shell *shell,
+	t_redir_error *err_redir, t_exec_error *err_exec)
 {
-	pid_t pid;
-	int status;
-	int ret;
-	t_redir_error err_redir;
-	t_exec_error err_exec;
+	pid_t			pid;
+	int				status;
 
-	init_err_redir(&err_redir);
-	init_err_exec(&err_exec);
 	if (!cmd->argv || !cmd->argv[0])
 		return (1);
 	if (is_builtin(cmd->argv[0]))
-		return (exec_one_builtin_safety(cmd, shell, &err_redir));
+		return (exec_one_builtin_safety(cmd, shell, err_redir));
 	signals_setup_mode_execution();
 	pid = fork();
 	if (pid < 0)
-	{
-		perror("minishell: fork");
-		signals_setup_mode_prompt();
-		return (1);
-	}
+		return (perror("minishell: fork"), signals_setup_mode_prompt(), 1);
 	if (pid == 0)
 	{
 		signals_setup_mode_child();
-		if (cmd->redirs && redirections(cmd->redirs, &err_redir))
-		{
-			print_redir_error(&err_redir, cmd);
-			exit(1);
-		}
-		ret = exec(cmd, *(shell->env), 0, &err_exec);
-		if (ret != 0)
-		{
-			print_exec_error(&err_exec, cmd);
-			exit (ret);
-		}
+		process_one_child(cmd, err_redir, err_exec, shell);
+		exit(1);
 	}
 	waitpid(pid, &status, 0);
 	signals_setup_mode_prompt();
@@ -106,13 +90,49 @@ int exec_one_cmd(t_command *cmd, t_shell *shell)
 	return (0);
 }
 
-int exec_multi_commands(t_command *cmd, t_shell *shell)
+static int	exec_multi_commands(t_command *cmd, t_shell *shell,
+		t_redir_error *err_redir, t_exec_error *err_exec)
+{
+	t_pipeline_data	data;
+	int				last_status;
+
+	init_pipeline_data(&data, cmd, shell);
+	signals_setup_mode_execution();
+	last_status = loop_pipeline(cmd, &data, err_redir, err_exec);
+	signals_setup_mode_prompt();
+	return (last_status);
+}
+
+int	program_principal(t_command *cmd, t_shell *shell)
+{
+	t_redir_error	err_redir;
+	t_exec_error	err_exec;
+
+	init_err_redir(&err_redir);
+	init_err_exec(&err_exec);
+	if (!cmd)
+		return (0);
+	if (cmd->argv && cmd->argv[0]
+		&& ft_strchr(cmd->argv[0], '=') && !cmd->argv[1])
+	{
+		shell->last_status = add_var_local(shell->env, cmd->argv[0]);
+		return (shell->last_status);
+	}
+	if (!cmd->next)
+		shell->last_status = exec_one_cmd(cmd, shell, &err_redir, &err_exec);
+	else
+		shell->last_status = exec_multi_commands(cmd, shell, &err_redir,
+				&err_exec);
+	return (shell->last_status);
+}
+
+/*
+int exec_multi_commands(t_command *cmd, t_shell *shell, t_redir_error *err_redir,
+	t_exec_error *err_exec)
 {
 	int	pipefd[2];
 	int	prev_fd = -1;
 	pid_t pid;
-	t_redir_error   err_redir;
-	t_exec_error    err_exec;
 	t_command *first_cmd;
 	int index;
 	int ret;
@@ -121,8 +141,6 @@ int exec_multi_commands(t_command *cmd, t_shell *shell)
 
 	index = 0;
 	ret = 0;
-	init_err_redir(&err_redir);
-	init_err_exec(&err_exec);
 	first_cmd = cmd;
 	signals_setup_mode_execution();
 	while (cmd)
@@ -156,11 +174,11 @@ int exec_multi_commands(t_command *cmd, t_shell *shell)
 			{
 				if (dup2(prev_fd, STDIN_FILENO) < 0)
 				{
-					err_exec.type = EXEC_ERR_SYS;
-					err_exec.s_sys.cmd_index = index;
-					err_exec.s_sys.syscall = SYSCALL_DUP2; // à voir si ca sert ?
-					err_exec.s_sys.err_no = errno;
-					print_exec_error(&err_exec, first_cmd);
+					err_exec->type = EXEC_ERR_SYS;
+					err_exec->s_sys.cmd_index = index;
+					err_exec->s_sys.syscall = SYSCALL_DUP2;
+					err_exec->s_sys.err_no = errno;
+					print_exec_error(err_exec, first_cmd);
 					exit(errno_to_bash_code(errno));
 				}
 			}
@@ -168,11 +186,11 @@ int exec_multi_commands(t_command *cmd, t_shell *shell)
 			{
 				if (dup2(pipefd[1], STDOUT_FILENO) < 0)
 				{
-					err_exec.type = EXEC_ERR_SYS;
-					err_exec.s_sys.cmd_index = index;
-					err_exec.s_sys.syscall = SYSCALL_DUP2; // à voir si ca sert ?
-					err_exec.s_sys.err_no = errno;
-					print_exec_error(&err_exec, first_cmd);
+					err_exec->type = EXEC_ERR_SYS;
+					err_exec->s_sys.cmd_index = index;
+					err_exec->s_sys.syscall = SYSCALL_DUP2;
+					err_exec->s_sys.err_no = errno;
+					print_exec_error(err_exec, first_cmd);
 					exit(errno_to_bash_code(errno));
 				}
 				close(pipefd[0]);
@@ -180,16 +198,16 @@ int exec_multi_commands(t_command *cmd, t_shell *shell)
 			}
 			if (prev_fd != -1)
 				close(prev_fd);
-			if (cmd->redirs && redirections(cmd->redirs, &err_redir))
+			if (cmd->redirs && redirections(cmd->redirs, err_redir))
 			{
-				print_redir_error(&err_redir, cmd);
+				print_redir_error(err_redir, cmd);
 				exit(1);
 			}
 			if (is_builtin(cmd->argv[0]))
 				exit (execute_builtin(cmd, shell));
-			ret = exec(cmd, *(shell->env), index, &err_exec);
+			ret = exec(cmd, *(shell->env), index, err_exec);
 			if (ret != 0)
-				print_exec_error(&err_exec, first_cmd);
+				print_exec_error(err_exec, first_cmd);
 			exit(ret);
 		}
 		if (prev_fd != -1)
@@ -205,21 +223,4 @@ int exec_multi_commands(t_command *cmd, t_shell *shell)
 	last_status = wait_all_children_return_last(last_pid);
 	signals_setup_mode_prompt();
 	return (last_status);
-}
-
-int	program_principal(t_command *cmd, t_shell *shell)
-{
-	if (!cmd)
-		return (0);
-	if (cmd->argv && cmd->argv[0]
-		&& ft_strchr(cmd->argv[0], '=') && !cmd->argv[1])
-	{
-		shell->last_status = add_var_local(shell->env, cmd->argv[0]);
-		return (shell->last_status);
-	}
-	if (!cmd->next)
-		shell->last_status = exec_one_cmd(cmd, shell);
-	else
-		shell->last_status = exec_multi_commands(cmd, shell);
-	return (shell->last_status);
-}
+}*/

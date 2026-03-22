@@ -10,6 +10,8 @@ SRCS    = main.c \
           execution/exec_builtin.c \
           execution/exec_cmd.c \
           execution/exec_cmd_utils.c \
+          execution/exec_pipeline.c \
+          execution/exec_pipeline_err.c \
           execution/execution.c \
           execution/find_path.c \
           execution/init_struct.c \

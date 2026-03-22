@@ -12,7 +12,7 @@
 
 #include "execution.h"
 
-static void	struct_err_open(t_redir_error *err_redir, int index, int err)
+static void	struct_err_redir_open(t_redir_error *err_redir, int index, int err)
 {
 	err_redir->type = REDIR_ERR_IO;
 	err_redir->s_io.redir_index = index;
@@ -20,7 +20,7 @@ static void	struct_err_open(t_redir_error *err_redir, int index, int err)
 	err_redir->s_io.err_no = err;
 }
 
-static void	struct_err_dup(t_redir_error *err_redir, int index, int err)
+static void	struct_err_redir_dup(t_redir_error *err_redir, int index, int err)
 {
 	err_redir->type = REDIR_ERR_IO;
 	err_redir->s_io.redir_index = index;
@@ -38,18 +38,20 @@ static int	redirs_in_out(t_redir *redirs, t_redir_error *err_redir, int index)
 	{
 		fd = open(file, O_RDONLY);
 		if (fd < 0)
-			return (struct_err_open(err_redir, index, errno), 1);
+			return (struct_err_redir_open(err_redir, index, errno), 1);
 		if (dup2(fd, STDIN_FILENO) < 0)
-			return (close(fd), struct_err_dup(err_redir, index, errno), 1);
+			return (close(fd),
+				struct_err_redir_dup(err_redir, index, errno), 1);
 		close(fd);
 	}
 	else if (redirs->type == OP_OUT)
 	{
 		fd = open(file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
 		if (fd < 0)
-			return (struct_err_open(err_redir, index, errno), 1);
+			return (struct_err_redir_open(err_redir, index, errno), 1);
 		if (dup2(fd, STDOUT_FILENO) < 0)
-			return (close(fd), struct_err_dup(err_redir, index, errno), 1);
+			return (close(fd),
+				struct_err_redir_dup(err_redir, index, errno), 1);
 		close(fd);
 	}
 	return (0);
@@ -66,16 +68,17 @@ static int	redirs_append_heredoc(t_redir *redirs, t_redir_error *err_redir,
 	{
 		fd = open(file, O_WRONLY | O_CREAT | O_APPEND, 0644);
 		if (fd < 0)
-			return (struct_err_open(err_redir, index, errno), 1);
+			return (struct_err_redir_open(err_redir, index, errno), 1);
 		if (dup2(fd, STDOUT_FILENO) < 0)
-			return (close(fd), struct_err_dup(err_redir, index, errno), 1);
+			return (close(fd),
+				struct_err_redir_dup(err_redir, index, errno), 1);
 		close(fd);
 	}
 	else if (redirs->type == OP_HEREDOC)
 	{
 		if (dup2(redirs->u_data.fd, STDIN_FILENO) < 0)
 			return (close(redirs->u_data.fd),
-				struct_err_dup(err_redir, index, errno), 1);
+				struct_err_redir_dup(err_redir, index, errno), 1);
 		close(redirs->u_data.fd);
 	}
 	return (0);
