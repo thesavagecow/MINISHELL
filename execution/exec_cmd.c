@@ -12,34 +12,19 @@
 
 #include "execution.h"
 
-int errno_to_bash_code(int err)
-{
-    if (err == ENOENT || err == ENOTDIR)
-		return (127);
-	if (err == EACCES || err == EISDIR || err == ENOEXEC)
-		return (126);
-    return (1);
-}
-
-typedef struct s_path_state
-{
-	int	found_not_exec;
-	int	saved_errno;
-}	t_path_state;
-
 static int	try_candidate(char *dir, t_path_state *st,
-		char **const argv, char **const envp, int cmd_index, t_exec_error *err)
+		char **const argv, t_exec *struct_exec)
 {
 	char	*candidate;
 
 	candidate = join_path(dir, argv[0]);
 	if (!candidate)
-    {
-        err->type = EXEC_ERR_NOMEM;
-        err->cmd_index = cmd_index;
-        return (2);
-    }
-	execve(candidate, argv, envp);
+	{
+		struct_exec->err->type = EXEC_ERR_NOMEM;
+		struct_exec->err->cmd_index = struct_exec->cmd_index;
+		return (2);
+	}
+	execve(candidate, argv, struct_exec->envp);
 	if (errno == EACCES || errno == EISDIR || errno == ENOEXEC)
 	{
 		st->found_not_exec = 1;
@@ -51,93 +36,88 @@ static int	try_candidate(char *dir, t_path_state *st,
 	return (0);
 }
 
-static int	exec_from_path(char **const argv, t_env *env, int cmd_index,
-    t_exec_error *err)
+static int	loop_in_paths(char **const argv, t_path_state *st, char **paths,
+	t_exec *struct_exec)
 {
-	char			**paths;
-    char            **envp;
-	int				i;
-    int             ret;
-	t_path_state	st;
+	int	i;
+	int	ret;
 
-    paths = NULL;
-    envp = convert_list_to_tab(env);
-    ret = 0;
-    if (!envp)
-    {
-        err->type = EXEC_ERR_NOMEM;
-        err->cmd_index = cmd_index;
-        return (1);
-    }
-	paths = get_paths(envp);
-	if (!paths)
-    {
-        execve(argv[0], argv, envp); // on teste PATH=""
-        err->type = EXEC_ERR_SYS;
-        err->sys.cmd_index = cmd_index;
-        err->sys.syscall = SYSCALL_EXECVE;
-        err->sys.err_no = errno;
-        free_tab(envp);
-	    return (errno_to_bash_code(errno));
-
-    }
-	st.found_not_exec = 0;
-	st.saved_errno = 0;
 	i = 0;
+	ret = 0;
+	st->found_not_exec = 0;
+	st->saved_errno = 0;
 	while (paths[i])
 	{
-        ret = try_candidate(paths[i], &st, argv, envp, cmd_index, err);
+		ret = try_candidate(paths[i], st, argv, struct_exec);
 		if (ret == 2)
-			return (free_tab(paths), free_tab(envp), 1);
+			return (free_tab(paths), free_tab(struct_exec->envp), 1);
 		i++;
 	}
 	free_tab(paths);
-	if (st.found_not_exec)
-    {
-        err->type = EXEC_ERR_SYS;
-        err->sys.cmd_index = cmd_index;
-        err->sys.syscall = SYSCALL_EXECVE;
-        err->sys.err_no = st.saved_errno;
-        free_tab(envp);
-	    return (errno_to_bash_code(st.saved_errno));
-
-    }
-	err->type = EXEC_ERR_CMD_NOT_FOUND;
-    err->cmd_index = cmd_index;
-    free_tab(envp);
-    return (127);
+	if (st->found_not_exec)
+	{
+		struct_err_execve(struct_exec, st->saved_errno);
+		free_tab(struct_exec->envp);
+		return (errno_to_bash_code(st->saved_errno));
+	}
+	struct_exec->err->type = EXEC_ERR_CMD_NOT_FOUND;
+	struct_exec->err->cmd_index = struct_exec->cmd_index;
+	free_tab(struct_exec->envp);
+	return (127);
 }
 
-static int	exec_direct(char *const path,
-	char **const argv, t_env *env, int cmd_index, t_exec_error *err)
+static int	exec_from_path(char **const argv, t_exec *struct_exec)
 {
-    char **envp;
+	char			**paths;
+	t_path_state	st;
 
-    envp = convert_list_to_tab(env);
-    if (!envp)
-    {
-        err->type = EXEC_ERR_NOMEM;
-        err->cmd_index = cmd_index;
-        return (1);
-    }
-	execve(path, argv, envp);
-    err->type = EXEC_ERR_SYS;
-    err->sys.cmd_index = cmd_index;
-    err->sys.syscall = SYSCALL_EXECVE;
-    err->sys.err_no = errno;
-    free_tab(envp);
-	return (errno_to_bash_code(errno));
+	paths = NULL;
+	paths = get_paths(struct_exec->envp);
+	if (!paths)
+	{
+		execve(argv[0], argv, struct_exec->envp);
+		st.saved_errno = errno;
+		struct_err_execve(struct_exec, st.saved_errno);
+		free_tab(struct_exec->envp);
+		return (errno_to_bash_code(st.saved_errno));
+	}
+	return (loop_in_paths(argv, &st, paths, struct_exec));
+}
+
+static int	exec_direct(t_command *cmd, t_exec *struct_exec)
+{
+	int	err;
+
+	execve(cmd->argv[0], cmd->argv, struct_exec->envp);
+	err = errno;
+	struct_err_execve(struct_exec, err);
+	free_tab(struct_exec->envp);
+	return (errno_to_bash_code(err));
 }
 
 int	exec(t_command *cmd, t_env *env, int cmd_index, t_exec_error *err)
 {
+	t_exec	struct_exec;
+	char	**envp;
+
+	envp = NULL;
 	if (!cmd->argv || !cmd->argv[0] || cmd->argv[0][0] == '\0')
-    {
-        err->type = EXEC_ERR_CMD_NOT_FOUND;
-        err->cmd_index = cmd_index;
-        return (127);
-    }
+	{
+		err->type = EXEC_ERR_CMD_NOT_FOUND;
+		err->cmd_index = cmd_index;
+		return (127);
+	}
+	envp = convert_list_to_tab(env);
+	if (!envp)
+	{
+		err->type = EXEC_ERR_NOMEM;
+		err->cmd_index = cmd_index;
+		return (1);
+	}
+	struct_exec.err = err;
+	struct_exec.cmd_index = cmd_index;
+	struct_exec.envp = envp;
 	if (ft_strchr(cmd->argv[0], '/'))
-		return (exec_direct(cmd->argv[0], cmd->argv, env, cmd_index, err));
-	return (exec_from_path(cmd->argv, env, cmd_index, err));
+		return (exec_direct(cmd, &struct_exec));
+	return (exec_from_path(cmd->argv, &struct_exec));
 }

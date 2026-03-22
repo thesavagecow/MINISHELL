@@ -10,19 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-/* ************************************************************************** */
-/*                                                                            */
-/*   main.c — shell interactif de test (sans lexer/parser officiel)          */
-/*                                                                            */
-/* ************************************************************************** */
-
 #include "execution/execution.h"
-
-/* ================================================================
-   TOKENIZER MINIMALISTE
-   Découpe une chaîne en tokens séparés par des espaces,
-   en reconnaissant < > >> << comme tokens spéciaux.
-   ================================================================ */
 
 #define MAX_TOKENS 128
 
@@ -31,9 +19,6 @@ static int	is_space(char c)
 	return (c == ' ' || c == '\t');
 }
 
-/*
-** Copie un mot de src[start..end[ dans une nouvelle chaîne.
-*/
 static char	*dup_slice(const char *src, int start, int end)
 {
 	int		len;
@@ -54,16 +39,14 @@ static char	*dup_slice(const char *src, int start, int end)
 	return (s);
 }
 
-/*
-** Retourne un tableau de chaînes (tokens), terminé par NULL.
-** Gère >>, << comme tokens à deux caractères.
-*/
 static char	**tokenize(const char *line)
 {
 	char	*tokens[MAX_TOKENS];
 	int		n;
 	int		i;
 	int		start;
+	char	**result;
+	int		j;
 
 	n = 0;
 	i = 0;
@@ -74,14 +57,12 @@ static char	**tokenize(const char *line)
 			i++;
 			continue ;
 		}
-		/* opérateurs à 2 chars */
 		if ((line[i] == '>' && line[i + 1] == '>')
 			|| (line[i] == '<' && line[i + 1] == '<'))
 		{
 			tokens[n++] = dup_slice(line, i, i + 2);
 			i += 2;
 		}
-		/* opérateurs à 1 char */
 		else if (line[i] == '>' || line[i] == '<' || line[i] == '|')
 		{
 			tokens[n++] = dup_slice(line, i, i + 1);
@@ -89,7 +70,6 @@ static char	**tokenize(const char *line)
 		}
 		else
 		{
-			/* mot ordinaire (gestion basique des quotes simples) */
 			start = i;
 			while (line[i] && !is_space(line[i])
 				&& line[i] != '>' && line[i] != '<' && line[i] != '|')
@@ -119,12 +99,10 @@ static char	**tokenize(const char *line)
 			break ;
 	}
 	tokens[n] = NULL;
-
-	/* copie dans un tableau alloué */
-	char **result = malloc(sizeof(char *) * (n + 1));
+	result = malloc(sizeof(char *) * (n + 1));
 	if (!result)
 		return (NULL);
-	int j = 0;
+	j = 0;
 	while (j <= n)
 	{
 		result[j] = tokens[j];
@@ -132,10 +110,6 @@ static char	**tokenize(const char *line)
 	}
 	return (result);
 }
-
-/* ================================================================
-   CONSTRUCTION DE t_command* à partir des tokens
-   ================================================================ */
 
 static t_redir	*new_redir(t_operator_type type, char *target)
 {
@@ -165,222 +139,134 @@ static void	append_redir(t_redir **head, t_redir *r)
 	cur->next = r;
 }
 
+static t_command	*finalize_cmd(char **argv, int argc,
+	t_redir *pending, t_command *prev)
+{
+	t_command	*cmd;
+	int			k;
+
+	cmd = malloc(sizeof(t_command));
+	if (!cmd)
+		return (NULL);
+	cmd->argv = malloc(sizeof(char *) * (argc + 1));
+	if (!cmd->argv)
+		return (free(cmd), NULL);
+	k = 0;
+	while (k < argc)
+	{
+		cmd->argv[k] = ft_strdup(argv[k]);
+		k++;
+	}
+	cmd->argv[argc] = NULL;
+	cmd->redirs = pending;
+	cmd->next = NULL;
+	if (prev)
+		prev->next = cmd;
+	return (cmd);
+}
+
 /*
-** Construit la liste de t_command* depuis les tokens.
-** Retourne NULL en cas d'erreur de syntaxe ou d'allocation.
+** Les redirs sont accumulées dans 'pending' au fil des tokens,
+** qu'elles soient avant ou après le nom de commande.
+** La commande n'est finalisée que sur '|' ou en fin de tokens.
+** Ainsi, 'cat < file | grep foo' et '< file cat' sont correctement parsés.
 */
 static t_command	*build_commands(char **tokens)
 {
-	t_command	*head;
-	t_command	*cur;
-	t_command	*new_cmd;
-	char		*argv[MAX_TOKENS];
-	int			argc;
-	int			i;
+	t_command		*head;
+	t_command		*cur;
+	t_command		*new_cmd;
+	t_redir			*pending;
+	t_redir			*r;
+	char			*argv[MAX_TOKENS];
+	int				argc;
+	int				i;
+	t_operator_type	type;
 
 	head = NULL;
 	cur = NULL;
+	pending = NULL;
 	argc = 0;
 	i = 0;
-
 	while (tokens[i])
 	{
-		/* ---- PIPE : finalise la commande courante ---- */
 		if (ft_strcmp(tokens[i], "|") == 0)
 		{
 			if (argc == 0)
 			{
 				fprintf(stderr, "minishell: syntax error near '|'\n");
-				free_command(head);
-				return (NULL);
+				return (free_redirs(pending), free_command(head), NULL);
 			}
-			argv[argc] = NULL;
-			new_cmd = malloc(sizeof(t_command));
+			new_cmd = finalize_cmd(argv, argc, pending, cur);
 			if (!new_cmd)
-				return (free_command(head), NULL);
-			new_cmd->argv = malloc(sizeof(char *) * (argc + 1));
-			if (!new_cmd->argv)
-				return (free(new_cmd), free_command(head), NULL);
-			int k = 0;
-			while (k <= argc)
-			{
-				new_cmd->argv[k] = argv[k] ? ft_strdup(argv[k]) : NULL;
-				k++;
-			}
-			new_cmd->redirs = NULL;
-			new_cmd->next = NULL;
-			if (!cur)
+				return (free_redirs(pending), free_command(head), NULL);
+			pending = NULL;
+			if (!head)
 				head = new_cmd;
-			else
-				cur->next = new_cmd;
 			cur = new_cmd;
 			argc = 0;
 			i++;
 		}
-		/* ---- REDIRECTIONS ---- */
-		else if (ft_strcmp(tokens[i], "<") == 0)
-		{
-			if (!tokens[i + 1])
-			{
-				fprintf(stderr, "minishell: syntax error: expected filename after '<'\n");
-				free_command(head);
-				return (NULL);
-			}
-			/* on attache la redir à la commande en cours de construction.
-			   On doit avoir un cur ou on la stocke temporairement. */
-			t_redir *r = new_redir(OP_IN, tokens[i + 1]);
-			if (!r)
-				return (free_command(head), NULL);
-			if (cur)
-				append_redir(&cur->redirs, r);
-			else
-			{
-				/* pas encore de commande finie, on la stockera après */
-				/* on crée une commande vide temporaire si besoin */
-				/* solution simple : on la met dans une liste temporaire */
-				/* et on l'attache à la prochaine commande créée */
-				/* Pour simplifier : on force la création maintenant */
-				/* ... on continue, elle sera attachée à la cmd courante */
-				/* On stocke dans un tableau de redirs pendantes */
-				/* Solution la plus simple : créer la cmd maintenant */
-				/* avec argv vide et la compléter plus tard — complexe */
-				/* Alternative : on regroupe en fin de boucle */
-				/* Pour ce test on suppose redir après le mot de cmd */
-				free(r->u_data.target);
-				free(r);
-			}
-			i += 2;
-		}
-		else if (ft_strcmp(tokens[i], ">") == 0)
-		{
-			if (!tokens[i + 1])
-			{
-				fprintf(stderr, "minishell: syntax error: expected filename after '>'\n");
-				free_command(head);
-				return (NULL);
-			}
-			if (cur)
-			{
-				t_redir *r = new_redir(OP_OUT, tokens[i + 1]);
-				if (r) append_redir(&cur->redirs, r);
-			}
-			i += 2;
-		}
-		else if (ft_strcmp(tokens[i], ">>") == 0)
-		{
-			if (!tokens[i + 1])
-			{
-				fprintf(stderr, "minishell: syntax error: expected filename after '>>'\n");
-				free_command(head);
-				return (NULL);
-			}
-			if (cur)
-			{
-				t_redir *r = new_redir(OP_APPEND, tokens[i + 1]);
-				if (r) append_redir(&cur->redirs, r);
-			}
-			i += 2;
-		}
 		else if (ft_strcmp(tokens[i], "<<") == 0)
 		{
-			fprintf(stderr, "minishell: heredoc non supporté dans ce test\n");
-			free_command(head);
-			return (NULL);
+			fprintf(stderr, "minishell: heredoc not supported in test\n");
+			return (free_redirs(pending), free_command(head), NULL);
 		}
-		/* ---- MOT ORDINAIRE → argument ---- */
+		else if (ft_strcmp(tokens[i], "<") == 0
+			|| ft_strcmp(tokens[i], ">") == 0
+			|| ft_strcmp(tokens[i], ">>") == 0)
+		{
+			if (!tokens[i + 1])
+			{
+				fprintf(stderr, "minishell: syntax error: missing filename\n");
+				return (free_redirs(pending), free_command(head), NULL);
+			}
+			if (ft_strcmp(tokens[i], "<") == 0)
+				type = OP_IN;
+			else if (ft_strcmp(tokens[i], ">") == 0)
+				type = OP_OUT;
+			else
+				type = OP_APPEND;
+			r = new_redir(type, tokens[i + 1]);
+			if (!r)
+				return (free_redirs(pending), free_command(head), NULL);
+			append_redir(&pending, r);
+			i += 2;
+		}
 		else
 		{
 			argv[argc++] = tokens[i];
 			i++;
 		}
 	}
-
-	/* Finalise la dernière commande */
 	if (argc > 0)
 	{
-		argv[argc] = NULL;
-		new_cmd = malloc(sizeof(t_command));
+		new_cmd = finalize_cmd(argv, argc, pending, cur);
 		if (!new_cmd)
-			return (free_command(head), NULL);
-		new_cmd->argv = malloc(sizeof(char *) * (argc + 1));
-		if (!new_cmd->argv)
-			return (free(new_cmd), free_command(head), NULL);
-		int k = 0;
-		while (k <= argc)
-		{
-			new_cmd->argv[k] = argv[k] ? ft_strdup(argv[k]) : NULL;
-			k++;
-		}
-		new_cmd->redirs = NULL;
-		new_cmd->next = NULL;
-		if (!cur)
+			return (free_redirs(pending), free_command(head), NULL);
+		if (!head)
 			head = new_cmd;
-		else
-			cur->next = new_cmd;
-		cur = new_cmd;
 	}
-
+	else if (pending)
+		free_redirs(pending);
 	return (head);
 }
 
-/*
-** Gère les redirections qui apparaissent AVANT le premier mot.
-** Ex: < file.txt cat  → pas géré proprement ci-dessus.
-** Version améliorée : deux passes sur les tokens.
-*/
 static t_command	*parse_line(const char *line)
 {
 	char		**tokens;
 	t_command	*cmds;
-	t_command	*cur;
 	int			i;
 
 	tokens = tokenize(line);
 	if (!tokens)
 		return (NULL);
-
-	/* Première passe rapide : y a-t-il des tokens ? */
 	if (!tokens[0])
 	{
 		free(tokens);
 		return (NULL);
 	}
-
-	/* Construit les commandes */
 	cmds = build_commands(tokens);
-
-	/* Deuxième passe : rattache les redirs orphelines
-	   (redirs placées avant le nom de la commande).
-	   On réinterprète les tokens en tenant compte de la cmd finale. */
-	if (cmds)
-	{
-		cur = cmds;
-		i = 0;
-		t_redir *pending = NULL;
-		while (tokens[i])
-		{
-			if ((ft_strcmp(tokens[i], "<") == 0
-				|| ft_strcmp(tokens[i], ">") == 0
-				|| ft_strcmp(tokens[i], ">>") == 0)
-				&& tokens[i + 1])
-			{
-				t_operator_type type;
-				if (ft_strcmp(tokens[i], "<") == 0)       type = OP_IN;
-				else if (ft_strcmp(tokens[i], ">") == 0)  type = OP_OUT;
-				else                                        type = OP_APPEND;
-				/* si le redir n'est pas encore dans cur->redirs on l'ajoute */
-				/* (vérification simplifiée : on skip, build_commands le gère) */
-				(void)type;
-				(void)pending;
-				(void)cur;
-				i += 2;
-			}
-			else
-				i++;
-		}
-	}
-
-	/* Libère le tableau de tokens (pas les chaînes, copiées dans argv) */
 	i = 0;
 	while (tokens[i])
 	{
@@ -388,24 +274,21 @@ static t_command	*parse_line(const char *line)
 		i++;
 	}
 	free(tokens);
-
 	return (cmds);
 }
-
-/* ================================================================
-   BOUCLE PRINCIPALE
-   ================================================================ */
 
 int	main(int ac, char **av, char **envp)
 {
 	t_shell		shell;
-	t_env		*env = NULL;
-	t_command	*cmds = NULL;
-	char		*line = NULL;
+	t_env		*env;
+	t_command	*cmds;
+	char		*line;
 
 	(void)ac;
 	(void)av;
-
+	env = NULL;
+	cmds = NULL;
+	line = NULL;
 	env = convert_tab_to_list(envp);
 	if (!env)
 		return (fprintf(stderr, "minishell: failed to load env\n"), 1);
@@ -415,28 +298,28 @@ int	main(int ac, char **av, char **envp)
 	while (1)
 	{
 		g_signal = 0;
-    	line = readline("minishell$ ");
-    	if (!line)
-    	{
-        	write(1, "exit\n", 5);
-        	break ;
-    	}
-    	if (*line == '\0')
-    	{
-        	free(line);
-        	continue ;
-    	}
-    	add_history(line);
-    	cmds = parse_line(line);
-    	free(line);
-    	line = NULL;
-    	if (cmds)
-    	{
-        	program_principal(cmds, &shell);
-        	fprintf(stderr, "exit code: %d\n", shell.last_status);
-        	free_command(cmds);
-        	cmds = NULL;    // ← empêche tout double free accidentel
-    	}
+		line = readline("minishell$ ");
+		if (!line)
+		{
+			write(1, "exit\n", 5);
+			break ;
+		}
+		if (*line == '\0')
+		{
+			free(line);
+			continue ;
+		}
+		add_history(line);
+		cmds = parse_line(line);
+		free(line);
+		line = NULL;
+		if (cmds)
+		{
+			program_principal(cmds, &shell);
+			fprintf(stderr, "exit code: %d\n", shell.last_status);
+			free_command(cmds);
+			cmds = NULL;
+		}
 	}
 	free_env(env);
 	return (shell.last_status);

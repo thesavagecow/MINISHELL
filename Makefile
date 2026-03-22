@@ -9,6 +9,7 @@ SRCS    = main.c \
           execution/convert_tab_list.c \
           execution/exec_builtin.c \
           execution/exec_cmd.c \
+          execution/exec_cmd_utils.c \
           execution/execution.c \
           execution/find_path.c \
           execution/init_struct.c \

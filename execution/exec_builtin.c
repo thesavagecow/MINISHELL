@@ -33,7 +33,7 @@ int	is_builtin(char *cmd)
 	return (0);
 }
 
-int execute_builtin(t_command *cmd, t_shell *shell)
+int	execute_builtin(t_command *cmd, t_shell *shell)
 {
 	if (ft_strcmp(cmd->argv[0], "echo") == 0)
 		return (builtin_echo(cmd->argv));
@@ -52,35 +52,31 @@ int execute_builtin(t_command *cmd, t_shell *shell)
 	return (1);
 }
 
-int exec_one_builtin_safety (t_command *cmd, t_shell *shell,
-    t_redir_error *err_redir)
+int	exec_one_builtin_safety(t_command *cmd, t_shell *shell,
+	t_redir_error *err_redir)
 {
-    int saved_stdout;
-    int saved_stdin;
-    int ret;
+	int	saved_stdout;
+	int	saved_stdin;
+	int	ret;
 
-    if (cmd->redirs)
-    {
-        saved_stdout = dup(STDOUT_FILENO);
-        saved_stdin  = dup(STDIN_FILENO);
-        if (saved_stdout < 0)
-            return (perror("minishell: dup"), 1);
-        if (saved_stdin < 0)
-            return (perror("minishell: dup"), close(saved_stdout), 1);
-        if (redirections(cmd->redirs, err_redir))
-        {
-            print_redir_error(err_redir, cmd);
-            close(saved_stdout);
-            close(saved_stdin);
-            return (1);
-        }
-        ret = execute_builtin(cmd, shell);
-        dup2(saved_stdout, STDOUT_FILENO);
-        dup2(saved_stdin, STDIN_FILENO);
-        close(saved_stdout);
-        close(saved_stdin);
-        return (ret);
-    }
-    else
-        return (execute_builtin(cmd, shell));
+	if (cmd->redirs)
+	{
+		saved_stdout = dup(STDOUT_FILENO);
+		saved_stdin = dup(STDIN_FILENO);
+		if (saved_stdout < 0)
+			return (perror("minishell: dup"), 1);
+		if (saved_stdin < 0)
+			return (perror("minishell: dup"), close(saved_stdout), 1);
+		if (redirections(cmd->redirs, err_redir))
+			return (print_redir_error(err_redir, cmd),
+				close(saved_stdout), close(saved_stdin), 1);
+		ret = execute_builtin(cmd, shell);
+		dup2(saved_stdout, STDOUT_FILENO);
+		dup2(saved_stdin, STDIN_FILENO);
+		close(saved_stdout);
+		close(saved_stdin);
+		return (ret);
+	}
+	else
+		return (execute_builtin(cmd, shell));
 }

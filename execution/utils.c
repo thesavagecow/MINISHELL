@@ -12,28 +12,28 @@
 
 #include "execution.h"
 
-size_t ft_strlen(const char *str)
+size_t	ft_strlen(const char *str)
 {
-    size_t	len;
+	size_t	len;
 
-    len = 0;
-    while (str[len])
-        len++;
-    return (len);
+	len = 0;
+	while (str[len])
+		len++;
+	return (len);
 }
 
-int ft_strcmp(const char *s1, const char *s2)
+int	ft_strcmp(const char *s1, const char *s2)
 {
-    int i;
+	int	i;
 
-    i = 0;
-    while (((unsigned char *)s1)[i] && ((unsigned char *)s2)[i])
-    {
-        if (((unsigned char *)s1)[i] != ((unsigned char *)s2)[i])
-            return (((unsigned char *)s1)[i] - ((unsigned char *)s2)[i]);
-        i++;
-    }
-    return (((unsigned char *)s1)[i] - ((unsigned char *)s2)[i]);
+	i = 0;
+	while (((unsigned char *)s1)[i] && ((unsigned char *)s2)[i])
+	{
+		if (((unsigned char *)s1)[i] != ((unsigned char *)s2)[i])
+			return (((unsigned char *)s1)[i] - ((unsigned char *)s2)[i]);
+		i++;
+	}
+	return (((unsigned char *)s1)[i] - ((unsigned char *)s2)[i]);
 }
 
 char	*ft_strchr(char *str, char c)
@@ -49,25 +49,25 @@ char	*ft_strchr(char *str, char c)
 	return (NULL);
 }
 
-char *ft_strdup(char *src)
+char	*ft_strdup(char *src)
 {
-    int i;
-    char *new;
+	int		i;
+	char	*new;
 
-    i = 0;
-    new = NULL;
-    if (!src)
-        return (NULL);
-    new = malloc(sizeof(char) * (ft_strlen(src) + 1));
-    if (!new)
-        return (NULL);
-    while (src[i])
-    {
-        new[i] = src[i];
-        i++;
-    }
-    new[i] = '\0';
-    return (new);
+	i = 0;
+	new = NULL;
+	if (!src)
+		return (NULL);
+	new = malloc(sizeof(char) * (ft_strlen(src) + 1));
+	if (!new)
+		return (NULL);
+	while (src[i])
+	{
+		new[i] = src[i];
+		i++;
+	}
+	new[i] = '\0';
+	return (new);
 }
 
 char	*ft_strjoin(char *s1, char *s2)

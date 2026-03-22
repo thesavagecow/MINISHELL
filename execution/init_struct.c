@@ -12,21 +12,21 @@
 
 #include "execution.h"
 
-void init_err_exec(t_exec_error *err_exec)
+void	init_err_exec(t_exec_error *err_exec)
 {
-    err_exec->type = EXEC_ERR_NOMEM;
-    err_exec->cmd_index = 0;
-    err_exec->err_no = 0;
-    err_exec->sys.cmd_index = 0;
-    err_exec->sys.syscall = SYSCALL_OPEN;
-    err_exec->sys.err_no = 0;
+	err_exec->type = EXEC_ERR_NOMEM;
+	err_exec->cmd_index = 0;
+	err_exec->err_no = 0;
+	err_exec->s_sys.cmd_index = 0;
+	err_exec->s_sys.syscall = SYSCALL_OPEN;
+	err_exec->s_sys.err_no = 0;
 }
 
-void init_err_redir(t_redir_error *err_redir)
+void	init_err_redir(t_redir_error *err_redir)
 {
-    err_redir->type = REDIR_ERR_NOMEM;
-    err_redir->io.redir_index = 0;
-    err_redir->io.syscall = SYSCALL_OPEN;
-    err_redir->io.err_no = 0;
-    err_redir->err_no = 0;
+	err_redir->type = REDIR_ERR_NOMEM;
+	err_redir->s_io.redir_index = 0;
+	err_redir->s_io.syscall = SYSCALL_OPEN;
+	err_redir->s_io.err_no = 0;
+	err_redir->err_no = 0;
 }

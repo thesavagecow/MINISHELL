@@ -12,43 +12,43 @@
 
 #include "execution.h"
 
-void free_env(t_env *env)
+void	free_env(t_env *env)
 {
-    t_env *tmp;
+	t_env	*tmp;
 
-    if (!env)
-        return ;
-    while (env)
-    {
-        tmp = env->next;
-        free(env->name);
-        free(env->value);
-        free(env);
-        env = tmp;
-    }
+	if (!env)
+		return ;
+	while (env)
+	{
+		tmp = env->next;
+		free(env->name);
+		free(env->value);
+		free(env);
+		env = tmp;
+	}
 }
 
-void free_tab(char **tab)
+void	free_tab(char **tab)
 {
-    int i; 
+	int	i;
 
-    if (!tab)
-        return ;
-    i = 0; 
-    while (tab[i])
-    {
-        free(tab[i]);
-        i++;
-    }
-    free(tab);
+	if (!tab)
+		return ;
+	i = 0;
+	while (tab[i])
+	{
+		free(tab[i]);
+		i++;
+	}
+	free(tab);
 }
 
 void	free_redirs(t_redir *redirs)
 {
 	t_redir	*tmp;
-	
+
 	if (!redirs)
-        return ;
+		return ;
 	while (redirs)
 	{
 		tmp = redirs->next;
@@ -67,7 +67,7 @@ void	free_command(t_command *cmd)
 	int			i;
 
 	if (!cmd)
-        return ;
+		return ;
 	while (cmd)
 	{
 		tmp = cmd->next;
