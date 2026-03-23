@@ -12,6 +12,7 @@ SRCS    = main.c \
           execution/exec_cmd_utils.c \
           execution/exec_pipeline.c \
           execution/exec_pipeline_err.c \
+          execution/exec_one_cmd.c \
           execution/execution.c \
           execution/find_path.c \
           execution/init_struct.c \
@@ -25,6 +26,8 @@ SRCS    = main.c \
           execution/builtin/env.c \
           execution/builtin/exit.c \
           execution/builtin/export.c \
+          execution/builtin/export_utils.c \
+          execution/builtin/print_export.c \
           execution/builtin/pwd.c \
           execution/builtin/unset.c \
           execution/builtin/reset_env.c \

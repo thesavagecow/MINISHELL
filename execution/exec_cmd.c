@@ -107,7 +107,7 @@ int	exec(t_command *cmd, t_env *env, int cmd_index, t_exec_error *err)
 		err->cmd_index = cmd_index;
 		return (127);
 	}
-	envp = convert_list_to_tab(env);
+	envp = convert_list_to_tab_for_env(env);
 	if (!envp)
 	{
 		err->type = EXEC_ERR_NOMEM;

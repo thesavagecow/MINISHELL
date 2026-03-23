@@ -41,31 +41,10 @@ static int	add_var_local(t_env **env, char *str)
 	return (free(name), free(value), 0);
 }
 
-static void	process_one_child(t_command *cmd, t_redir_error *err_redir,
-	t_exec_error *err_exec, t_shell *shell)
-{
-	int	ret;
-
-	ret = 0;
-	if (cmd->redirs && redirections(cmd->redirs, err_redir))
-	{
-		print_redir_error(err_redir, cmd);
-		exit(1);
-	}
-	ret = exec(cmd, *(shell->env), 0, err_exec);
-	if (ret != 0)
-	{
-		print_exec_error(err_exec, cmd);
-		exit (ret);
-	}
-	exit (ret);
-}
-
 static int	exec_one_cmd(t_command *cmd, t_shell *shell,
 	t_redir_error *err_redir, t_exec_error *err_exec)
 {
 	pid_t			pid;
-	int				status;
 
 	if (!cmd->argv || !cmd->argv[0])
 		return (1);
@@ -81,13 +60,7 @@ static int	exec_one_cmd(t_command *cmd, t_shell *shell,
 		process_one_child(cmd, err_redir, err_exec, shell);
 		exit(1);
 	}
-	waitpid(pid, &status, 0);
-	signals_setup_mode_prompt();
-	if (WIFEXITED(status))
-		return (WEXITSTATUS(status));
-	if (WIFSIGNALED(status))
-		return (WTERMSIG(status) + 128);
-	return (0);
+	return (wait_one_child(pid));
 }
 
 static int	exec_multi_commands(t_command *cmd, t_shell *shell,

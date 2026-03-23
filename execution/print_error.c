@@ -43,7 +43,7 @@ void	print_redir_error(t_redir_error *err, t_command *cmd)
 	if (!redir)
 		return ;
 	if (err->type == REDIR_ERR_IO)
-		fprintf(stderr, "minishell: %s: %s\n", 
+		fprintf(stderr, "minishell: %s: %s\n",
 			redir->u_data.target,
 			strerror(err->s_io.err_no));
 	else if (err->type == REDIR_ERR_AMBIGUOUS)

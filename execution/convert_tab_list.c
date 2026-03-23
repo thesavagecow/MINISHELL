@@ -31,7 +31,7 @@ char	*extract_name(char *arg)
 	name = malloc(sizeof(char) * (i + 1));
 	if (!name)
 		return (NULL);
-	i = 0; 
+	i = 0;
 	while (arg[i] != '=')
 	{
 		name[i] = arg[i];

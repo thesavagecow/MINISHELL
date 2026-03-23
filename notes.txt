@@ -25,12 +25,20 @@
         - [x] echo.c 
         - [x] env.c 
         - [x] exit.c
-        - [] export.c 
+        - [x] export.c 
         - [x] pwd.c
         - [x] unset.c
         - [x] verif_name_var.c
 
     - ranger mes fonctions dans les bons fichiers, tout trier 
+
+
+
+LES TESTS echoué 
+
+$> echo               \n Hola
+res attendu = n Hola
+res eu = \n Hola
 
 
 

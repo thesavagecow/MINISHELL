@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/22 22:10:28 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/22 22:22:03 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/23 19:52:51 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -24,14 +24,18 @@ static int	wait_all_children_return_last(pid_t last_pid)
 	if (WIFEXITED(status))
 		last_exit = WEXITSTATUS(status);
 	if (WIFSIGNALED(status))
+	{
+		if (WTERMSIG(status) == SIGQUIT)
+			fprintf(stderr, "Quit (core dumped)\n");
 		last_exit = WTERMSIG(status) + 128;
+	}
 	while (wait(NULL) > 0 || errno == EINTR)
 	{
 	}
 	return (last_exit);
 }
 
-static void	process_multi_childs(t_exec_error *err_exec,
+static void	process_multi_children(t_exec_error *err_exec,
 	t_redir_error *err_redir, t_command *cmd, t_pipeline_data *data)
 {
 	if (data->prev_fd != -1)
@@ -91,7 +95,7 @@ int	loop_pipeline(t_command *cmd, t_pipeline_data *data,
 		if (pid == 0)
 		{
 			signals_setup_mode_child();
-			process_multi_childs(err_exec, err_redir, cmd, data);
+			process_multi_children(err_exec, err_redir, cmd, data);
 			exit(1);
 		}
 		update_pipes(cmd, data);

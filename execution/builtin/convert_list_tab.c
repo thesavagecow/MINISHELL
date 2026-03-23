@@ -37,19 +37,22 @@ static char	*convert_node_in_str(t_env *env)
 	if (!line)
 		return (NULL);
 	tmp = line;
-	line = ft_strjoin(tmp, "=");
-	free(tmp);
-	if (!line)
-		return (NULL);
-	tmp = line;
-	line = ft_strjoin(tmp, env->value);
-	free(tmp);
-	if (!line)
-		return (NULL);
+	if (env->value)
+	{
+		line = ft_strjoin(tmp, "=");
+		free(tmp);
+		if (!line)
+			return (NULL);
+		tmp = line;
+		line = ft_strjoin(tmp, env->value);
+		free(tmp);
+		if (!line)
+			return (NULL);
+	}
 	return (line);
 }
 
-char	**convert_list_to_tab(t_env *env)
+char	**convert_list_to_tab_for_env(t_env *env)
 {
 	char	**tab;
 	int		i;
@@ -61,6 +64,30 @@ char	**convert_list_to_tab(t_env *env)
 	while (env)
 	{
 		if (env->exported == true && env->value)
+		{
+			tab[i] = convert_node_in_str(env);
+			if (!tab[i])
+				return (free_tab(tab), NULL);
+			i++;
+		}
+		env = env->next;
+	}
+	tab[i] = NULL;
+	return (tab);
+}
+
+char	**convert_list_to_tab_for_export(t_env *env)
+{
+	char	**tab;
+	int		i;
+
+	tab = malloc(sizeof(char *) * (len_tab(env) + 1));
+	if (!tab)
+		return (NULL);
+	i = 0;
+	while (env)
+	{
+		if (env->exported == true)
 		{
 			tab[i] = convert_node_in_str(env);
 			if (!tab[i])
