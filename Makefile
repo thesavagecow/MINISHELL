@@ -27,6 +27,7 @@ SRCS    = main.c \
           execution/builtin/export.c \
           execution/builtin/pwd.c \
           execution/builtin/unset.c \
+          execution/builtin/reset_env.c \
           execution/builtin/verif_name_var.c
 
 OBJS    = $(SRCS:.c=.o)

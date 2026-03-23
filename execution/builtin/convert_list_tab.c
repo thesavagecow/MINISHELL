@@ -12,22 +12,49 @@
 
 #include "execution.h"
 
+static int	len_tab(t_env *env)
+{
+	t_env	*tmp;
+	int		len;
+
+	len = 0;
+	tmp = env;
+	while (tmp)
+	{
+		if (tmp->exported == true && tmp->value)
+			len++;
+		tmp = tmp->next;
+	}
+	return (len);
+}
+
+static char	*convert_node_in_str(t_env *env)
+{
+	char	*tmp;
+	char	*line;
+
+	line = ft_strdup(env->name);
+	if (!line)
+		return (NULL);
+	tmp = line;
+	line = ft_strjoin(tmp, "=");
+	free(tmp);
+	if (!line)
+		return (NULL);
+	tmp = line;
+	line = ft_strjoin(tmp, env->value);
+	free(tmp);
+	if (!line)
+		return (NULL);
+	return (line);
+}
+
 char	**convert_list_to_tab(t_env *env)
 {
-	int		i;
-	t_env	*len;
 	char	**tab;
-	char	*tmp;
+	int		i;
 
-	len = env;
-	i = 0;
-	while (len)
-	{
-		if (len->exported == true && len->value)
-			i++;
-		len = len->next;
-	}
-	tab = malloc(sizeof(char *) * (i + 1));
+	tab = malloc(sizeof(char *) * (len_tab(env) + 1));
 	if (!tab)
 		return (NULL);
 	i = 0;
@@ -35,17 +62,7 @@ char	**convert_list_to_tab(t_env *env)
 	{
 		if (env->exported == true && env->value)
 		{
-			tab[i] = ft_strdup(env->name);
-			if (!tab[i])
-				return (free_tab(tab), NULL);
-			tmp = tab[i];
-			tab[i] = ft_strjoin(tmp, "=");
-			free(tmp);
-			if (!tab[i])
-				return (free_tab(tab), NULL);
-			tmp = tab[i];
-			tab[i] = ft_strjoin(tmp, env->value);
-			free(tmp);
+			tab[i] = convert_node_in_str(env);
 			if (!tab[i])
 				return (free_tab(tab), NULL);
 			i++;

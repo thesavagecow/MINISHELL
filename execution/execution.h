@@ -181,20 +181,21 @@ t_env			*convert_tab_to_list(char **envp);
 int				redirections(t_redir *redirs, t_redir_error *err_redir);
 
 // builtin fonctions, faire un .h pour les builtins ? 
-//cd
 t_env			*new_env_node(char *name, char *value);
 char			*get_env_value(t_env *env, char *str);
+void			replace_value_env(t_env *env, char *name, char *value);
+int				verif_name_in_env(t_env *env, char *name);
+
+//cd
 int				builtin_cd(char **argv, t_env **env);
+
 //convert_list_tab
 char			**convert_list_to_tab(t_env *env);
 //echo
-int				option_n(char *option);
 int				builtin_echo(char **argv);
 //env
 int				builtin_env(char **argv, t_env *env);
 //exit
-int				is_numeric(char *str);
-int				ft_atoi(const char *str);
 int				builtin_exit(char **argv, t_shell *shell);
 //export
 char			**convert_list_export(t_env *env);
@@ -202,19 +203,14 @@ char			**sort_tab(char **tab);
 void			print_export(char **tab);
 void			set_exported(t_env *env, char *name);
 void			add_line(t_env *env, char *name, char *value, char *equal);
-void			replace_value_env(t_env *env, char *name, char *value);
 int				add_export(char **argv, t_env *env);
 int				builtin_export(char **argv, t_env **env);
 //pwd
 int				builtin_pwd(char **argv);
 //unset
-void			remove_node(t_env **env, char *name);
 int				builtin_unset(char **argv, t_env **env);
 //verif_name_var
-int				is_letter(char a);
-int				is_nb(char nb);
 int				verif_name(char *arg);
-int				verif_name_in_env(t_env *env, char *name);
 
 // execution builtin
 int				is_builtin(char *cmd);

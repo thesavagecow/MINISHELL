@@ -12,7 +12,7 @@
 
 #include "execution.h"
 
-int	option_n(char *option)
+static int	option_n(char *option)
 {
 	int	i;
 

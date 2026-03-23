@@ -20,14 +20,14 @@
         - [x] split_path.c
         - [x] utils.c
 
-        - [] cd.c
-        - [] convert_list_tab.c
+        - [x] cd.c
+        - [x] convert_list_tab.c
         - [x] echo.c 
         - [x] env.c 
         - [x] exit.c
         - [] export.c 
         - [x] pwd.c
-        - [] unset.c
+        - [x] unset.c
         - [x] verif_name_var.c
 
     - ranger mes fonctions dans les bons fichiers, tout trier 

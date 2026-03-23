@@ -12,7 +12,7 @@
 
 #include "execution.h"
 
-void	remove_node(t_env **env, char *name)
+static void	remove_node(t_env **env, char *name)
 {
 	t_env	*curr;
 	t_env	*prev;
@@ -37,38 +37,46 @@ void	remove_node(t_env **env, char *name)
 	}
 }
 
-int	builtin_unset(char **argv, t_env **env)
+static int	find_target(char *argv, t_env **env)
 {
-	int		retour;
-	int		i;
 	char	*name;
 	char	*equal;
+	int		retour;
+
+	retour = 0;
+	equal = ft_strchr(argv, '=');
+	if (equal)
+	{
+		name = extract_name(argv);
+		if (!name)
+			return (1);
+	}
+	else
+		name = argv;
+	if (!verif_name(name))
+	{
+		fprintf(stderr, "minishell: unset: `%s': not a valid identifier\n",
+			argv);
+		retour = 1;
+	}
+	else if (verif_name_in_env(*env, name))
+		remove_node(env, name);
+	if (equal)
+		free(name);
+	return (retour);
+}
+
+int	builtin_unset(char **argv, t_env **env)
+{
+	int		i;
+	int		retour;
 
 	i = 1;
-	name = NULL;
-	equal = NULL;
 	retour = 0;
 	while (argv[i])
 	{
-		equal = ft_strchr(argv[i], '=');
-		if (equal)
-		{
-			name = extract_name(argv[i]);
-			if (!name)
-				return (1);
-		}
-		else
-			name = argv[i];
-		if (!verif_name(name))
-		{
-			fprintf(stderr, "minishell: unset: `%s': not a valid identifier\n",
-				argv[i]);
+		if (find_target(argv[i], env))
 			retour = 1;
-		}
-		else if (verif_name_in_env(*env, name))
-			remove_node(env, name);
-		if (equal)
-			free(name);
 		i++;
 	}
 	return (retour);

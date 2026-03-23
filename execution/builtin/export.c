@@ -174,26 +174,7 @@ void	add_line(t_env *env, char *name, char *value, char *equal)
 	tmp->next = new;
 }
 
-void	replace_value_env(t_env *env, char *name, char *value)
-{
-	while (env)
-	{
-		if (ft_strcmp(env->name, name) == 0)
-		{
-			free(env->value);
-			if (value)
-			{
-				env->value = ft_strdup(value);
-				if (!env->value)
-					return ;
-			}
-			else
-				env->value = NULL;
-			return ;
-		}
-		env = env->next;
-	}
-}
+
 
 int	add_export(char **argv, t_env *env)
 {

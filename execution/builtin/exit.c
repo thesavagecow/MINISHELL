@@ -12,7 +12,7 @@
 
 #include "execution.h"
 
-int	is_numeric(char *str)
+static int	verif_arg(char *str)
 {
 	int	i;
 
@@ -30,7 +30,7 @@ int	is_numeric(char *str)
 	return (0);
 }
 
-int	ft_atoi(const char *str)
+static int	ft_atoi(const char *str)
 {
 	int	res;
 	int	sign;
@@ -63,9 +63,9 @@ int	builtin_exit(char **argv, t_shell *shell)
 	if (argv[0] && !argv[1])
 	{
 		printf("exit\n");
-		exit (shell->last_status);
+		exit(shell->last_status);
 	}
-	if (argv[1] && !is_numeric(argv[1]))
+	if (argv[1] && !verif_arg(argv[1]))
 	{
 		printf("exit\n");
 		fprintf(stderr, "minishell: exit: %s: numeric argument required\n",

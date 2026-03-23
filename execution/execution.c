@@ -28,7 +28,7 @@ static int	add_var_local(t_env **env, char *str)
 	if (!verif_name(name))
 		return (fprintf(stderr, "minishell: %s: command not found\n", name),
 			free(value), free(name), 127);
-	if (verif_name_in_env(*env, name))
+	if (get_env_value(*env, name))
 		replace_value_env(*env, name, value);
 	else
 	{

@@ -12,80 +12,71 @@
 
 #include "execution.h"
 
-t_env	*new_env_node(char *name, char *value)
+static int	reset_path_cd_in_env(char *curr_doss, t_env **env)
 {
-	t_env	*new_node;
+	char	cwd[1024];
 
-	new_node = malloc(sizeof(t_env));
-	if (!new_node)
-		return (NULL);
-	new_node->name = ft_strdup(name);
-	if (!new_node->name)
-		return (free(new_node), NULL);
-	if (value)
-	{
-		new_node->value = ft_strdup(value);
-		if (!new_node->value)
-		{
-			free(new_node->name);
-			free(new_node);
-			return (NULL);
-		}
-	}
+	if (get_env_value(*env, "OLDPWD"))
+		replace_value_env(*env, "OLDPWD", curr_doss);
 	else
-		new_node->value = NULL;
-	new_node->exported = true;
-	new_node->next = NULL;
-	return (new_node);
+		add_back(env, new_env_node("OLDPWD", curr_doss));
+	if (!getcwd(cwd, sizeof(cwd)))
+	{
+		fprintf(stderr, "minishell: cd: error getting new directory\n");
+		return (1);
+	}
+	if (get_env_value(*env, "PWD"))
+		replace_value_env(*env, "PWD", cwd);
+	else
+		add_back(env, new_env_node("PWD", cwd));
+	return (0);
 }
 
-char	*get_env_value(t_env *env, char *str)
+static char	*target_directory(char **argv, t_env **env)
 {
-	while (env)
+	char	*dossier;
+
+	if (!argv[1])
 	{
-		if (ft_strcmp(env->name, str) == 0)
-			return (env->value);
-		env = env->next;
+		dossier = get_env_value(*env, "HOME");
+		if (!dossier)
+			return (fprintf(stderr, "minishell: cd: HOME not set\n"), NULL);
+		return (dossier);
 	}
-	return (NULL);
+	else if (ft_strcmp(argv[1], "-") == 0)
+	{
+		dossier = get_env_value(*env, "OLDPWD");
+		if (!dossier)
+			return (fprintf(stderr, "minishell: cd: OLDPWD not set\n"), NULL);
+		printf("%s\n", dossier);
+		return (dossier);
+	}
+	dossier = argv[1];
+	return (dossier);
 }
 
 int	builtin_cd(char **argv, t_env **env)
 {
 	char	cwd[1024];
 	char	*dossier;
+	char	*curr_doss;
 
 	dossier = NULL;
-	if (!getcwd(cwd, sizeof(cwd)))
-		return (fprintf(stderr, "minishell: cd: error getting current directory\n"), 1);
+	curr_doss = getcwd(cwd, sizeof(cwd));
+	if (!curr_doss)
+	{
+		fprintf(stderr, "minishell: cd: error getting current directory\n");
+		return (1);
+	}
 	if (argv[1] && argv[2])
 		return (fprintf(stderr, "minishell: cd: too many arguments\n"), 1);
-	if (!argv[1])
-	{
-		dossier = get_env_value(*env, "HOME");
-		if (!dossier)
-			return (fprintf(stderr, "minishell: cd: HOME not set\n"), 1);
-	}
-	else if (ft_strcmp(argv[1], "-") == 0)
-	{
-		dossier = get_env_value(*env, "OLDPWD");
-		if (!dossier)
-			return (fprintf(stderr, "minishell: cd: OLDPWD not set\n"), 1);
-		printf("%s\n", dossier);
-	}
-	else
-		dossier = argv[1];
+	dossier = target_directory(argv, env);
+	if (!dossier)
+		return (1);
 	if (chdir(dossier) != 0)
-		return (fprintf(stderr, "minishell: cd: %s: %s\n", dossier, strerror(errno)), 1);
-	if (get_env_value(*env, "OLDPWD"))
-		replace_value_env(*env, "OLDPWD", cwd);
-	else
-		add_back(env, new_env_node("OLDPWD", cwd));
-	if (!getcwd(cwd, sizeof(cwd)))
-		return (fprintf(stderr, "minishell: cd: error getting new directory\n"), 1);
-	if (get_env_value(*env, "PWD"))
-		replace_value_env(*env, "PWD", cwd);
-	else
-		add_back(env, new_env_node("PWD", cwd));
-	return (0);
+	{
+		fprintf(stderr, "minishell: cd: %s: %s\n", dossier, strerror(errno));
+		return (1);
+	}
+	return (reset_path_cd_in_env(curr_doss, env));
 }
