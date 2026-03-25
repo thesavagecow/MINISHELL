@@ -1,0 +1,45 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   verif_name_var.c                                   :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/03/19 18:00:32 by lporrett          #+#    #+#             */
+/*   Updated: 2026/03/24 00:00:00 by lporrett         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+#include "builtin.h"
+
+static int	is_letter(char a)
+{
+	if ((a >= 'A' && a <= 'Z') || (a >= 'a' && a <= 'z'))
+		return (1);
+	return (0);
+}
+
+static int	is_nb(char nb)
+{
+	if (nb >= '0' && nb <= '9')
+		return (1);
+	return (0);
+}
+
+int	verif_name(char *arg)
+{
+	int	i;
+
+	i = 0;
+	if (!arg || arg[0] == '\0')
+		return (0);
+	if (arg[0] != '_' && !is_letter(arg[0]))
+		return (0);
+	while (arg[i])
+	{
+		if (arg[i] != '_' && !is_letter(arg[i]) && !is_nb(arg[i]))
+			return (0);
+		i++;
+	}
+	return (1);
+}
