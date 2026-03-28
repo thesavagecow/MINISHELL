@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/24 00:00:00 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/28 11:27:43 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/28 16:52:42 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -22,16 +22,12 @@ typedef enum e_syscall_kind
 {
 	SYSCALL_OPEN,
 	SYSCALL_DUP2,
-	SYSCALL_CLOSE,
-	SYSCALL_PIPE,
 	SYSCALL_EXECVE,
 }	t_syscall_kind;
 
 typedef enum e_redir_error_type
 {
-	REDIR_ERR_AMBIGUOUS,
 	REDIR_ERR_IO,
-	REDIR_ERR_NOMEM
 }	t_redir_error_type;
 
 typedef struct s_redir_error

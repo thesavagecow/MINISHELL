@@ -6,13 +6,13 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/19 18:08:15 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/24 00:00:00 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/28 16:10:04 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "builtin.h"
 
-static int	len_tab(t_env *env)
+static int	len_tab_for_env(t_env *env)
 {
 	t_env	*tmp;
 	int		len;
@@ -22,6 +22,22 @@ static int	len_tab(t_env *env)
 	while (tmp)
 	{
 		if (tmp->exported == true && tmp->value)
+			len++;
+		tmp = tmp->next;
+	}
+	return (len);
+}
+
+static int	len_tab_for_export(t_env *env)
+{
+	t_env	*tmp;
+	int		len;
+
+	len = 0;
+	tmp = env;
+	while (tmp)
+	{
+		if (tmp->exported == true)
 			len++;
 		tmp = tmp->next;
 	}
@@ -57,7 +73,7 @@ char	**convert_list_to_tab_for_env(t_env *env)
 	char	**tab;
 	int		i;
 
-	tab = malloc(sizeof(char *) * (len_tab(env) + 1));
+	tab = malloc(sizeof(char *) * (len_tab_for_env(env) + 1));
 	if (!tab)
 		return (NULL);
 	i = 0;
@@ -81,7 +97,7 @@ char	**convert_list_to_tab_for_export(t_env *env)
 	char	**tab;
 	int		i;
 
-	tab = malloc(sizeof(char *) * (len_tab(env) + 1));
+	tab = malloc(sizeof(char *) * (len_tab_for_export(env) + 1));
 	if (!tab)
 		return (NULL);
 	i = 0;

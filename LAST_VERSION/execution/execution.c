@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/13 18:15:49 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/28 12:20:50 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/28 16:50:09 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -46,6 +46,7 @@ int	exec_one_redirection(t_command *cmd, t_redir_error *err_redir)
 {
 	int	saved_stdout;
 	int	saved_stdin;
+	int	ret;
 
 	saved_stdout = dup(STDOUT_FILENO);
 	saved_stdin = dup(STDIN_FILENO);
@@ -62,15 +63,20 @@ int	exec_one_redirection(t_command *cmd, t_redir_error *err_redir)
 		print_redir_error(err_redir, cmd);
 		return (close(saved_stdout), close(saved_stdin), 1);
 	}
+	ret = 0;
 	if (dup2(saved_stdout, STDOUT_FILENO) < 0)
-		return (close(saved_stdin), close(saved_stdout),
-			struct_err_redir_dup2(err_redir, 0, errno),
-			print_redir_error(err_redir, cmd), 1);
+	{
+		struct_err_redir_dup2(err_redir, 0, errno);
+		ret = 1;
+	}
 	if (dup2(saved_stdin, STDIN_FILENO) < 0)
-		return (close(saved_stdin), close(saved_stdout),
-			struct_err_redir_dup2(err_redir, 0, errno),
-			print_redir_error(err_redir, cmd), 1);
-	return (close(saved_stdout), close(saved_stdin), 0);
+	{
+		struct_err_redir_dup2(err_redir, 0, errno);
+		ret = 1;
+	}
+	if (ret)
+		print_redir_error(err_redir, cmd);
+	return (close(saved_stdout), close(saved_stdin), ret);
 }
 
 static int	exec_one_cmd(t_command *cmd, t_shell *shell,

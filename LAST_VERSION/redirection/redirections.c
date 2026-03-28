@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/19 17:13:26 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/28 11:27:34 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/28 16:31:38 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -110,7 +110,7 @@ int	redirections(t_redir *redirs, t_redir_error *err_redir)
 
 void	init_err_redir(t_redir_error *err_redir)
 {
-	err_redir->type = REDIR_ERR_NOMEM;
+	err_redir->type = REDIR_ERR_IO;
 	err_redir->s_io.redir_index = 0;
 	err_redir->s_io.syscall = SYSCALL_OPEN;
 	err_redir->s_io.err_no = 0;
