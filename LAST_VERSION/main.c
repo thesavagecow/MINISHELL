@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/23 22:17:26 by jlabrous          #+#    #+#             */
-/*   Updated: 2026/03/25 17:51:31 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/28 13:10:16 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -128,16 +128,14 @@ char **default_env(void)
 	char	cwd[1024];
 	char	**env;
 
-	env = malloc(sizeof(char *) * 4);
+	env = calloc(4, sizeof(char *));
 	if (!env)
 		return (NULL);
-
 	if (!getcwd(cwd, sizeof(cwd)))
 		return (free(env), NULL);
-
 	env[0] = ft_strjoin("PWD=", cwd);
 	if (!env[0])
-		return (NULL);
+		return (free(env), NULL);
 	env[1] = ft_strdup("SHLVL=1");
 	if (!env[1])
 		return (free_tab(env), NULL);

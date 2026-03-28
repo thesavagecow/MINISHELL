@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/19 17:02:55 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/24 15:48:24 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/28 12:21:25 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -148,6 +148,7 @@ void		fork_err(t_command *cmd, t_pipeline_data *data);
 
 /* --- MAIN EXECUTION ENTRY (execution.c) --- */
 
+int			exec_one_redirection(t_command *cmd, t_redir_error *err_redir);
 int			program_principal(t_command *cmd, t_shell *shell);
 
 #endif

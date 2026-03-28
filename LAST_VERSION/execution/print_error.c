@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/19 17:07:51 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/24 00:00:00 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/28 12:52:53 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -42,12 +42,16 @@ void	print_redir_error(t_redir_error *err, t_command *cmd)
 	if (!redir)
 		return ;
 	if (err->type == REDIR_ERR_IO)
-		fprintf(stderr, "minishell: %s: %s\n",
-			redir->target,
-			strerror(err->s_io.err_no));
+	{
+		if (redir->type != OP_HEREDOC)
+			fprintf(stderr, "minishell: %s: %s\n",
+				redir->target,
+				strerror(err->s_io.err_no));
+	}
 	else if (err->type == REDIR_ERR_AMBIGUOUS)
-		fprintf(stderr, "minishell: %s: ambiguous redirect\n",
-			redir->target);
+		if (redir->type != OP_HEREDOC)
+			fprintf(stderr, "minishell: %s: ambiguous redirect\n",
+				redir->target);
 }
 
 t_command	*get_exec_index(t_command *cmd, int index)

@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/24 00:00:00 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/24 00:00:00 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/28 11:27:43 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -53,6 +53,7 @@ typedef struct s_redir_error
 /* --- REDIRECTIONS --- */
 
 int		redirections(t_redir *redirs, t_redir_error *err_redir);
+void	struct_err_redir_dup2(t_redir_error *err_redir, int index, int err);
 void	init_err_redir(t_redir_error *err_redir);
 
 #endif

@@ -6,13 +6,13 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/22 22:21:27 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/24 00:00:00 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/28 11:25:43 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "execution.h"
 
-static void	struct_err_exec_dup2(t_exec_error *err_exec, int index, int err)
+void	struct_err_exec_dup2(t_exec_error *err_exec, int index, int err)
 {
 	err_exec->type = EXEC_ERR_SYS;
 	err_exec->s_sys.cmd_index = index;
