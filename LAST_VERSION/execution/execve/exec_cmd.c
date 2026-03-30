@@ -6,11 +6,11 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/19 17:12:08 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/24 00:00:00 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/30 15:53:31 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
-#include "execution.h"
+#include "../execution.h"
 
 static int	try_candidate(char *dir, t_path_state *st,
 		char **const argv, t_exec *struct_exec)

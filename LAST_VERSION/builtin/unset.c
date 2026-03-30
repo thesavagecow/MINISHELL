@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/19 18:01:44 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/24 00:00:00 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/30 15:34:36 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -55,8 +55,7 @@ static int	find_target(char *argv, t_env **env)
 		name = argv;
 	if (!verif_name(name))
 	{
-		fprintf(stderr, "minishell: unset: `%s': not a valid identifier\n",
-			argv);
+		print_invalid_identifier("unset", argv);
 		retour = 1;
 	}
 	else if (verif_name_in_env(*env, name))

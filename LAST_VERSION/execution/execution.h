@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/19 17:02:55 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/28 16:00:28 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/30 16:38:52 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -133,6 +133,8 @@ int			exec(t_command *cmd, t_env *env, int cmd_index,
 
 int			is_builtin(char *cmd);
 int			execute_builtin(t_command *cmd, t_shell *shell);
+int			redir_fd(int saved_stdout, int saved_stdin,
+				t_redir_error *err_redir, t_command *cmd);
 int			exec_one_builtin_safety(t_command *cmd, t_shell *shell,
 				t_redir_error *err_redir);
 

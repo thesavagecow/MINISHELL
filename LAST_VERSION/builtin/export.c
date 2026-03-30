@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/19 17:16:08 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/24 00:00:00 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/30 14:00:55 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -18,11 +18,7 @@ static int	add_var_no_equal(t_env **env, char *argv, char *equal)
 
 	name = argv;
 	if (!verif_name(name))
-	{
-		fprintf(stderr, "minishell: export: `%s': not a valid identifier\n",
-			name);
-		return (1);
-	}
+		return (print_invalid_identifier("export", name), 1);
 	if (!verif_name_in_env(*env, name))
 		add_line(env, name, NULL, equal);
 	else
@@ -62,12 +58,7 @@ static int	add_var_with_equal(t_env **env, char *argv, char *equal)
 	if (!name)
 		return (1);
 	if (!verif_name(name))
-	{
-		fprintf(stderr, "minishell: export: `%s': not a valid identifier\n",
-			argv);
-		free(name);
-		return (1);
-	}
+		return (print_invalid_identifier("export", argv), free(name), 1);
 	value = extract_value(argv);
 	if (!value)
 		return (free(name), 1);

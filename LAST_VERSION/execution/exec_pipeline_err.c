@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/22 22:21:27 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/28 11:25:43 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/30 15:38:15 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -36,5 +36,5 @@ void	fork_err(t_command *cmd, t_pipeline_data *data)
 	}
 	if (data->prev_fd != -1)
 		close(data->prev_fd);
-	perror("fork");
+	perror("minishell: fork");
 }

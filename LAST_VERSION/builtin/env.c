@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/19 18:04:26 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/24 00:00:00 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/30 13:28:16 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,11 +15,15 @@
 int	builtin_env(char **argv, t_env *env)
 {
 	if (argv[1])
-		return (fprintf(stderr, "minishell: env: too many arguments\n"), 1);
+		return (print_error("env", NULL, 0, "too many arguments"), 1);
 	while (env)
 	{
 		if (env->exported == true && env->name && env->value)
-			printf("%s=%s\n", env->name, env->value);
+		{
+			ft_putstr_fd(env->name, 1);
+			ft_putstr_fd("=", 1);
+			ft_putendl_fd(env->value, 1);
+		}
 		env = env->next;
 	}
 	return (0);

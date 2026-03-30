@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/23 19:59:07 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/28 17:01:53 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/30 15:38:00 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -45,7 +45,7 @@ int	wait_one_child(pid_t pid)
 	if (WIFSIGNALED(status))
 	{
 		if (WTERMSIG(status) == SIGQUIT)
-			fprintf(stderr, "Quit (core dumped)\n");
+			ft_putendl_fd("Quit (core dumped)", 2);
 		return (WTERMSIG(status) + 128);
 	}
 	return (0);

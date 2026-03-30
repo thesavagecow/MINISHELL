@@ -3,10 +3,10 @@
 #                                                         :::      ::::::::    #
 #    Makefile                                           :+:      :+:    :+:    #
 #                                                     +:+ +:+         +:+      #
-#    By: jlabrous <jlabrous@student.42.fr>          +#+  +:+       +#+         #
+#    By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/03/24 00:00:00 by jlabrous          #+#    #+#              #
-#    Updated: 2026/03/24 00:00:00 by jlabrous         ###   ########.fr        #
+#    Updated: 2026/03/30 15:53:00 by lporrett         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -52,17 +52,17 @@ SRC =	main.c \
 		execution/clean.c \
 		execution/convert_tab_list.c \
 		execution/exec_builtin.c \
-		execution/exec_cmd.c \
-		execution/exec_cmd_utils.c \
+		execution/execve/exec_cmd.c \
+		execution/execve/exec_cmd_utils.c \
 		execution/exec_one_cmd.c \
 		execution/exec_pipeline.c \
 		execution/exec_pipeline_err.c \
 		execution/execution.c \
-		execution/find_path.c \
+		execution/execve/find_path.c \
 		execution/init_struct.c \
 		execution/print_error.c \
 		execution/signals.c \
-		execution/split_path.c \
+		execution/execve/split_path.c \
 		\
 		builtin/cd.c \
 		builtin/echo.c \
@@ -75,6 +75,7 @@ SRC =	main.c \
 		builtin/reset_env.c \
 		builtin/unset.c \
 		builtin/verif_name_var.c \
+		builtin/print_error_builtin.c \
 		builtin/convert_list_tab.c
 
 OBJ		= $(SRC:.c=.o)

@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/23 15:40:21 by lporrett          #+#    #+#             */
-/*   Updated: 2026/03/24 00:00:00 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/03/30 14:27:35 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -38,25 +38,24 @@ static void	sort_tab(char **tab)
 
 static void	print_tab(char **tab)
 {
-	int	i;
-	int	j;
+	int		i;
+	char	*equal;
 
 	i = 0;
 	while (tab[i])
 	{
-		printf("export ");
-		j = 0;
-		while (tab[i][j] && tab[i][j] != '=')
-			printf("%c", tab[i][j++]);
-		if (tab[i][j] == '=')
+		equal = ft_strchr(tab[i], '=');
+		write(1, "export ", 7);
+		if (equal)
 		{
-			printf("=\"");
-			j++;
-			while (tab[i][j])
-				printf("%c", tab[i][j++]);
-			printf("\"");
+			write(1, tab[i], equal - tab[i]);
+			write(1, "=\"", 2);
+			ft_putstr_fd(equal + 1, 1);
+			write(1, "\"", 1);
 		}
-		printf("\n");
+		else
+			write(1, tab[i], ft_strlen(tab[i]));
+		write(1, "\n", 1);
 		i++;
 	}
 }
