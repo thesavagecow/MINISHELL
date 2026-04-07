@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/23 22:17:26 by jlabrous          #+#    #+#             */
-/*   Updated: 2026/03/28 13:11:48 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/04/07 10:15:51 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -162,6 +162,19 @@ void set_shlvl(t_env *env)
 	free(lvl);
 }
 
+void replace_endl_line(char **line)
+{
+	size_t	len;
+
+	if (!*line || (*line)[0] == '\0')
+		return ;
+	len = ft_strlen(*line) - 1;
+	if ((*line)[len] == '\n')
+		(*line)[len] = '\0';
+	else
+		return ;
+}
+
 int	main(void)
 {
 	t_shell	shell;
@@ -176,22 +189,14 @@ int	main(void)
 	shell.exit = 0;
 	shell.last_status = 0;
 	set_shlvl(env);
-	while (1)
+	if (!isatty(STDIN_FILENO))
 	{
-		signals_setup_mode_prompt();
-		line = readline("minishell$ ");
-		if (g_signal == SIGINT)
+		signal(SIGINT, SIG_DFL);
+		signal(SIGQUIT, SIG_DFL);
+		line = get_next_line(STDIN_FILENO);
+		replace_endl_line(&line);
+		while (line)
 		{
-			shell.last_status = 130;
-			g_signal = 0;
-			free(line);
-			continue ;
-		}
-		if (line == NULL)
-			return (free_env(env), write(1, "exit\n", 5), shell.last_status);
-		if (*line != '\0')
-		{
-			add_history(line);
 			ret = handle_line(line, &shell);
 			if (ret == 2)
 			{
@@ -199,7 +204,39 @@ int	main(void)
 				free_env(env);
 				return (shell.last_status);
 			}
+			free(line);
+			line = get_next_line(STDIN_FILENO);
+			replace_endl_line(&line);
 		}
-		free(line);
+		return (shell.last_status);
+	}
+	else
+	{
+		while (1)
+		{
+			signals_setup_mode_prompt();
+			line = readline("minishell$ ");
+			if (g_signal == SIGINT)
+			{
+				shell.last_status = 130;
+				g_signal = 0;
+				free(line);
+				continue ;
+			}
+			if (line == NULL)
+				return (free_env(env), write(1, "exit\n", 5), shell.last_status);
+			if (*line != '\0')
+			{
+				add_history(line);
+				ret = handle_line(line, &shell);
+				if (ret == 2)
+				{
+					free(line);
+					free_env(env);
+					return (shell.last_status);
+				}
+			}
+			free(line);
+		}
 	}
 }

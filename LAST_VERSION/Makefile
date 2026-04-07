@@ -6,18 +6,20 @@
 #    By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/03/24 00:00:00 by jlabrous          #+#    #+#              #
-#    Updated: 2026/03/30 15:53:00 by lporrett         ###   ########.fr        #
+#    Updated: 2026/04/07 10:39:54 by lporrett         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
 NAME	= minishell
 CC		= cc
-CFLAGS	= -Wall -Wextra -Werror
+CFLAGS	= -Wall -Wextra -Werror -I.
 LDFLAGS	= -lreadline
 
 SRC =	main.c \
-		utils.c \
 		signals.c \
+		\
+		libft/get_next_line.c \
+		libft/utils.c \
 		\
 		lexing/free.c \
 		lexing/append.c \

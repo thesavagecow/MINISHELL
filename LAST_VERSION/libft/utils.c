@@ -6,11 +6,11 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/19 04:24:17 by jlabrous          #+#    #+#             */
-/*   Updated: 2026/03/30 13:24:21 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/04/07 10:30:52 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
-#include "minishell.h"
+#include "libft.h"
 
 int	ft_isalnum(int c)
 {
@@ -181,23 +181,42 @@ int	ft_atoi(const char *str)
 	return (res * sign);
 }
 
-void	ft_putstr_fd(char *s, int fd)
+void	ft_putstr_fd(char *str, int fd)
 {
 	size_t	len;
 
-	if (!s)
+	if (!str)
 		return ;
-	len = ft_strlen(s);
-	write(fd, s, len);
+	len = ft_strlen(str);
+	write(fd, str, len);
 }
 
-void ft_putendl_fd(char *s, int fd)
+void ft_putendl_fd(char *str, int fd)
 {
 	size_t	len;
 
-	if (!s)
+	if (!str)
 		return ;
-	len = ft_strlen(s);
-	write(fd, s, len);
+	len = ft_strlen(str);
+	write(fd, str, len);
 	write(fd, "\n", 1);
+}
+
+void	*ft_memcpy(void *dst, const void *src, size_t n)
+{
+	size_t	i;
+
+	i = 0;
+	if (dst == NULL && src == NULL)
+		return (NULL);
+	if (dst == NULL)
+		return ((void *)src);
+	if (src == NULL)
+		return ((void *)dst);
+	while (i < n)
+	{
+		((unsigned char *)dst)[i] = ((unsigned char *)src)[i];
+		i++;
+	}
+	return (dst);
 }
