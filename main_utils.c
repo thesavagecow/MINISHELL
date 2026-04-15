@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/04/13 17:42:27 by lporrett          #+#    #+#             */
-/*   Updated: 2026/04/13 17:45:29 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/04/15 17:04:15 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,7 +16,6 @@
 #include "parsing/parsing.h"
 #include "heredoc/heredoc.h"
 #include "expansion/expansion.h"
-#include "execution/execution.h"
 #include "builtin/builtin.h"
 
 char	**default_env(void)
@@ -24,7 +23,7 @@ char	**default_env(void)
 	char	cwd[1024];
 	char	**env;
 
-	env = calloc(4, sizeof(char *));
+	env = ft_calloc(5, sizeof(char *));
 	if (!env)
 		return (NULL);
 	if (!getcwd(cwd, sizeof(cwd)))
@@ -38,7 +37,11 @@ char	**default_env(void)
 	env[2] = ft_strdup("_=./minishell");
 	if (!env[2])
 		return (free_tab(env), NULL);
-	env[3] = NULL;
+	env[3] = ft_strdup
+		("PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+	if (!env[3])
+		return (free_tab(env), NULL);
+	env[4] = NULL;
 	return (env);
 }
 

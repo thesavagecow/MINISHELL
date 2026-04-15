@@ -6,28 +6,34 @@
 #    By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/03/24 00:00:00 by jlabrous          #+#    #+#              #
-#    Updated: 2026/04/13 18:46:28 by jlabrous         ###   ########.fr        #
+#    Updated: 2026/04/15 17:03:29 by lporrett         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
+
+####################################################
+### ARGUMENTS
 
 NAME	= minishell
 CC		= cc
 CFLAGS	= -Wall -Wextra -Werror -I.
 LDFLAGS	= -lreadline
 
+####################################################
+### SOURCES
+
 SRC =	main.c \
 		main_utils.c \
 		handle.c \
 		signals.c \
 		\
-		libft/get_next_line_utils.c \
-		libft/get_next_line.c \
-		libft/ctype.c \
-		libft/string_access.c \
-		libft/string_alloc.c \
-		libft/convert.c \
-		libft/put.c \
-		libft/memory.c \
+		utils/get_next_line_utils.c \
+		utils/get_next_line.c \
+		utils/ctype.c \
+		utils/string_access.c \
+		utils/string_alloc.c \
+		utils/convert.c \
+		utils/put.c \
+		utils/memory.c \
 		\
 		lexing/free.c \
 		lexing/append.c \

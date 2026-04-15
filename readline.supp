@@ -5,3 +5,10 @@
    ...
    obj:*libreadline*
 }
+{
+   ignore_libtinfo
+   Memcheck:Leak
+   match-leak-kinds: reachable
+   ...
+   obj:*libtinfo*
+}

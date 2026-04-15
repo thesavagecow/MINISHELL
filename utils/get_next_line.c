@@ -3,14 +3,14 @@
 /*                                                        :::      ::::::::   */
 /*   get_next_line.c                                    :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: jlabrous <jlabrous@student.42.fr>          +#+  +:+       +#+        */
+/*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/11/25 13:38:32 by jlabrous          #+#    #+#             */
-/*   Updated: 2025/11/29 18:08:54 by jlabrous         ###   ########.fr       */
+/*   Updated: 2026/04/15 16:28:52 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
-#include "libft.h"
+#include "utils.h"
 
 static void	gnl_clear(char **stash, size_t *len, size_t *cap)
 {

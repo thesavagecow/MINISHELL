@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/23 22:17:26 by jlabrous          #+#    #+#             */
-/*   Updated: 2026/04/13 20:26:55 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/04/15 17:40:16 by jlabrous         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -56,20 +56,20 @@ static int	mode_interactif(t_shell *shell, t_env *env)
 	char	*line;
 	int		ret;
 
+	rl_outstream = stderr;
 	while (1)
 	{
+		g_signal = 0;
 		signals_setup_mode_prompt();
 		line = readline("minishell$ ");
+		if (line == NULL)
+			return (free_env(env), write(2, "exit\n", 5), shell->last_status);
 		if (g_signal == SIGINT)
 		{
 			shell->last_status = 130;
 			g_signal = 0;
-			free(line);
-			continue ;
 		}
-		if (line == NULL)
-			return (free_env(env), write(1, "exit\n", 5), shell->last_status);
-		if (*line != '\0')
+		else if (*line != '\0')
 		{
 			add_history(line);
 			ret = handle_line(line, shell);

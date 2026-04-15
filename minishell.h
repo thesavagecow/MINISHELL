@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/19 04:23:38 by jlabrous          #+#    #+#             */
-/*   Updated: 2026/04/13 20:20:12 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/04/15 16:28:52 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,7 +14,7 @@
 # define MINISHELL_H
 
 # include <signal.h>
-# include "libft/libft.h"
+# include "utils/utils.h"
 # include <readline/readline.h>
 
 extern volatile sig_atomic_t	g_signal;

@@ -6,7 +6,7 @@
 /*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/03/22 22:10:28 by lporrett          #+#    #+#             */
-/*   Updated: 2026/04/13 17:35:09 by lporrett         ###   ########.fr       */
+/*   Updated: 2026/04/15 15:34:10 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -60,11 +60,15 @@ static void	process_multi_children(t_exec_error *err_exec,
 {
 	setup_pipes(err_exec, cmd, data);
 	if (!cmd->argv || !cmd->argv[0])
+	{
 		no_argv_with_redirs_pipeline(cmd, err_redir, data);
+		return ;
+	}
 	if (cmd->redirs && redirections(cmd->redirs, err_redir))
 	{
 		print_redir_error(err_redir, cmd);
 		clean_child_with_exit(data->first_cmd, data->shell, 1);
+		return ;
 	}
 	if (is_builtin(cmd->argv[0]))
 	{

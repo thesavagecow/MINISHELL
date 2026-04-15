@@ -3,14 +3,14 @@
 /*                                                        :::      ::::::::   */
 /*   ctype.c                                            :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: jlabrous <jlabrous@student.42.fr>          +#+  +:+       +#+        */
+/*   By: lporrett <lporrett@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/04/13 18:31:17 by jlabrous          #+#    #+#             */
-/*   Updated: 2026/04/13 18:31:19 by jlabrous         ###   ########.fr       */
+/*   Updated: 2026/04/15 16:28:52 by lporrett         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
-#include "libft.h"
+#include "utils.h"
 
 int	ft_isalnum(int c)
 {
